@@ -1,0 +1,11 @@
+{
+  "name": "@repo/plugin-hello",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/manifest.ts",
+  "types": "src/manifest.ts",
+  "dependencies": {
+    "@repo/plugin-contract": "workspace:*",
+    "@repo/ui": "workspace:*"
+  }
+}
