@@ -1,4 +1,4 @@
-import React from "react";
+import {ComponentType} from "react";
 
 export type Permission = string;
 
@@ -10,7 +10,7 @@ export type NavItem = {
 
 export type PluginRoute = {
   path: `/${string}`;
-  component: React.ComponentType;
+  component: ComponentType;
   requiredPermissions?: Permission[];
 };
 
