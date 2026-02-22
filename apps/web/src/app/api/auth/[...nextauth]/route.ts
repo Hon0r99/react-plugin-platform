@@ -1,57 +1,62 @@
 import NextAuth, { type NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-
-type AppUser = {
-  id: string;
-  name: string;
-  email: string;
-  roles: string[];
-  permissions: string[];
-};
-
-// временно мок
-const USERS: Record<string, AppUser & { password: string }> = {
-  viewer: {
-    id: "u_viewer",
-    name: "Viewer",
-    email: "viewer@example.com",
-    password: "viewer",
-    roles: ["viewer"],
-    permissions: ["hello.read"],
-  },
-  admin: {
-    id: "u_admin",
-    name: "Admin",
-    email: "admin@example.com",
-    password: "admin",
-    roles: ["admin"],
-    permissions: ["hello.read", "admin.access"],
-  },
-};
+import { PrismaAdapter } from "@next-auth/prisma-adapter";
+import { prisma } from "@repo/db";
+import { compare } from "bcryptjs";
 
 export const authOptions: NextAuthOptions = {
+  adapter: PrismaAdapter(prisma),
+  session: { strategy: "jwt" },
+  pages: { signIn: "/login" },
+
   providers: [
     Credentials({
       name: "Credentials",
       credentials: {
-        username: { label: "Username", type: "text" },
+        email: { label: "Email", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const username = credentials?.username;
+        const email = credentials?.email;
         const password = credentials?.password;
-        if (!username || !password) return null;
+        if (!email || !password) return null;
 
-        const user = USERS[username];
-        if (!user || user.password !== password) return null;
+        const user = await prisma.user.findUnique({
+          where: { email },
+          include: {
+            roles: {
+              include: {
+                role: {
+                  include: {
+                    permissions: { include: { permission: true } },
+                  },
+                },
+              },
+            },
+          },
+        });
 
-        const { password: _pw, ...safeUser } = user;
-        return safeUser as any;
+        if (!user?.passwordHash) return null;
+
+        const ok = await compare(password, user.passwordHash);
+        if (!ok) return null;
+
+        const roles = user.roles.map(ur => ur.role.name);
+        const permissions = user.roles.flatMap(ur =>
+          ur.role.permissions.map(rp => rp.permission.key)
+        );
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          roles,
+          permissions,
+        } as any;
       },
     }),
   ],
-  session: { strategy: "jwt" },
-  pages: { signIn: "/login" },
+
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
@@ -62,14 +67,13 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      (session as any).userId = token.userId;
-      (session as any).roles = (token as any).roles ?? [];
-      (session as any).permissions = (token as any).permissions ?? [];
+      (session as any).userId = (token as any).userId;
+      (session as any).roles = ((token as any).roles ?? []) as string[];
+      (session as any).permissions = ((token as any).permissions ?? []) as string[];
       return session;
     },
   },
 };
 
 const handler = NextAuth(authOptions);
-
 export { handler as GET, handler as POST };

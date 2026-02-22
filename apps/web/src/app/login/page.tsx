@@ -2,10 +2,9 @@
 
 import { signIn } from "next-auth/react";
 import { useState } from "react";
-import { Button } from "@repo/ui";
 
 export default function LoginPage() {
-  const [username, setUsername] = useState("viewer");
+  const [email, setEmail] = useState("viewer@example.com");
   const [password, setPassword] = useState("viewer");
 
   return (
@@ -14,8 +13,8 @@ export default function LoginPage() {
 
       <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
         <label>
-          Username
-          <input value={username} onChange={e => setUsername(e.target.value)} />
+          Email
+          <input value={email} onChange={e => setEmail(e.target.value)} />
         </label>
 
         <label>
@@ -27,20 +26,20 @@ export default function LoginPage() {
           />
         </label>
 
-        <Button
+        <button
           onClick={() =>
             signIn("credentials", {
-              username,
+              email,
               password,
               callbackUrl: "/",
             })
           }
         >
           Sign in
-        </Button>
+        </button>
 
         <div style={{ fontSize: 12, opacity: 0.8 }}>
-          Try: viewer/viewer or admin/admin
+          Try: viewer@example.com / viewer or admin@example.com / admin
         </div>
       </div>
     </div>
