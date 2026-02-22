@@ -1,0 +1,29 @@
+"use client";
+
+import { useSession } from "next-auth/react";
+import { hasPermissions } from "@repo/core-rbac";
+import { plugins } from "@/core/plugins/registry";
+import { resolveRoute } from "@/core/plugins/resolve";
+
+export function SidebarNav() {
+  const { data } = useSession();
+  const granted = data?.permissions ?? [];
+
+  const nav = plugins
+    .flatMap(p => p.nav)
+    .filter(item => {
+      const route = resolveRoute(item.href);
+      return hasPermissions(granted, route?.requiredPermissions);
+    })
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  return (
+    <nav style={{ display: "grid", gap: 8 }}>
+      {nav.map(item => (
+        <a key={item.href} href={item.href}>
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
