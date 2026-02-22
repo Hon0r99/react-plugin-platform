@@ -17,6 +17,9 @@ importers:
       '@repo/core-rbac':
         specifier: workspace:*
         version: link:../../packages/core-rbac
+      '@repo/plugin-admin-lite':
+        specifier: workspace:*
+        version: link:../../packages/plugin-admin-lite
       '@repo/plugin-contract':
         specifier: workspace:*
         version: link:../../packages/plugin-contract
@@ -62,6 +65,15 @@ importers:
         version: 5.9.3
 
   packages/core-rbac: {}
+
+  packages/plugin-admin-lite:
+    dependencies:
+      '@repo/plugin-contract':
+        specifier: workspace:*
+        version: link:../plugin-contract
+      '@repo/ui':
+        specifier: workspace:*
+        version: link:../ui
 
   packages/plugin-contract:
     dependencies:
