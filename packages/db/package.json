@@ -8,7 +8,8 @@
     "@types/node": "^20.19.33",
     "@types/pg": "^8.16.0",
     "prisma": "^7.4.1",
-    "ts-node": "^10.9.2"
+    "ts-node": "^10.9.2",
+    "@repo/typescript-config": "workspace:*"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.4.1",

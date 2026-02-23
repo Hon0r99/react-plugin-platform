@@ -71,13 +71,13 @@ export default function LoginForm() {
               className="w-full"
               disabled={isPending}
               onClick={() =>
-                startTransition(() =>
+                startTransition(() => {
                   signIn("credentials", {
                     email,
                     password,
                     callbackUrl: "/",
-                  })
-                )
+                  });
+                })
               }
             >
               {isPending ? "Signing in..." : "Sign in"}

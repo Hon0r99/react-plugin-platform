@@ -6,6 +6,11 @@
   "types": "src/manifest.ts",
   "dependencies": {
     "@repo/plugin-contract": "workspace:*",
-    "@repo/ui": "workspace:*"
+    "@repo/ui": "workspace:*",
+    "react": "19.2.3"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/react": "^19.2.14"
   }
 }

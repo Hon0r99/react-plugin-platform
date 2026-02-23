@@ -2,7 +2,6 @@
 
 import { Button } from "@repo/ui/components/button"
 
-
 export function HelloPage() {
   return (
     <div style={{ padding: 24 }}>

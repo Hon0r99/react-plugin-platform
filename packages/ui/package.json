@@ -18,7 +18,8 @@
     "tailwindcss": "^4.2.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@repo/typescript-config": "workspace:*"
   },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
