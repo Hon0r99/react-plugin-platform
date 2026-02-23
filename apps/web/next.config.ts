@@ -1,7 +1,10 @@
-import type { NextConfig } from "next";
+const nextConfig = {
+  transpilePackages: ["@repo/ui"],
+  turbopack: {
+    resolveAlias: {
+      "@/lib/utils": "../../packages/ui/src/lib/utils",
+    },
+  },
+}
 
-const nextConfig: NextConfig = {
-  /* config options here */
-};
-
-export default nextConfig;
+export default nextConfig

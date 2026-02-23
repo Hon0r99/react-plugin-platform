@@ -1,6 +1,7 @@
 "use client";
 
-import { Button } from "@repo/ui";
+import { Button } from "@repo/ui/components/button"
+
 
 export function HelloPage() {
   return (
