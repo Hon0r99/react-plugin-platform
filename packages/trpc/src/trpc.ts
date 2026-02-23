@@ -1,0 +1,26 @@
+import { initTRPC, TRPCError } from "@trpc/server";
+import type { SessionUser } from "@repo/auth";
+
+export type Context = {
+  session: SessionUser | null;
+};
+
+const t = initTRPC.context<Context>().create();
+
+export const router = t.router;
+export const procedure = t.procedure;
+
+export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.session) {
+    throw new TRPCError({ code: "UNAUTHORIZED" });
+  }
+  return next({ ctx: { session: ctx.session } });
+});
+
+export const withPermission = (permission: string) =>
+  protectedProcedure.use(({ ctx, next }) => {
+    if (!ctx.session.permissions.includes(permission)) {
+      throw new TRPCError({ code: "FORBIDDEN" });
+    }
+    return next({ ctx });
+  });

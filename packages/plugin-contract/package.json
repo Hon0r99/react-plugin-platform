@@ -5,10 +5,10 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "devDependencies": {
-    "@types/react": "^19.2.14",
+    "@types/react": "catalog:",
     "@repo/typescript-config": "workspace:*"
   },
   "dependencies": {
-    "react": "19.2.3"
+    "react": "catalog:"
   }
 }
