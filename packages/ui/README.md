@@ -39,3 +39,17 @@ src/
 ├── hooks/        # shared React hooks
 └── styles/       # global CSS with Tailwind
 ```
+
+## Content scanning (`@source` in `globals.css`)
+
+`globals.css`'s `@source` directives (`../../../../apps/**` and
+`../../../*/src/**`, relative to the CSS file itself) are what makes
+Tailwind generate CSS for classes used in `apps/web` and every
+`packages/*/src` — this is the *only* mechanism, there's no other Tailwind
+config in this repo. If a class isn't covered, using it doesn't error: the
+element just renders with no styling for that utility (0×0 for a `size-*`
+class, no radius for `rounded-*`, etc.), because no other already-scanned
+file happened to use that exact class first. New plugin packages don't need
+any change here (the glob already covers `packages/*/src`), but if you ever
+move where plugin/app source lives, re-verify these paths — see the root
+README's [build rules, #10](../../README.md#rules-to-avoid-breaking-the-build).

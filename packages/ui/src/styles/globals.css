@@ -1,7 +1,14 @@
 @import "tailwindcss";
-@source "../../../apps/**/*.{ts,tsx}";
-@source "../../../components/**/*.{ts,tsx}";
-@source "../**/*.{ts,tsx}";
+/*
+ * Paths are relative to this file (packages/ui/src/styles/globals.css).
+ * Every plugin package's src/ must be listed here explicitly — Tailwind
+ * only generates utility classes for files it scans, and a plugin
+ * introducing a utility no other already-scanned file happens to use
+ * (e.g. a bare `size-3` or `rounded-sm`) will silently render at 0x0/no
+ * radius if its package isn't covered.
+ */
+@source "../../../../apps/**/*.{ts,tsx}";
+@source "../../../*/src/**/*.{ts,tsx}";
 
 @import "tw-animate-css";
 

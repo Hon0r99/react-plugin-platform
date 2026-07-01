@@ -23,6 +23,7 @@ model User {
   roles         UserRole[]
 
   tasks         Task[]
+  habits        Habit[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -123,4 +124,34 @@ model Task {
   updatedAt   DateTime   @updatedAt
 
   @@index([ownerId])
+}
+
+// ---------- Habits (plugin-habits) ----------
+// Strictly private to their owner, same model as Task — see
+// packages/plugin-habits/README.md.
+
+model Habit {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+
+  ownerId     String
+  owner       User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  checkins    HabitCheckin[]
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([ownerId])
+}
+
+model HabitCheckin {
+  id      String   @id @default(cuid())
+  habitId String
+  habit   Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  // Day-precision only (no time-of-day) — a checkin means "done that day".
+  date    DateTime @db.Date
+
+  @@unique([habitId, date])
+  @@index([habitId])
 }

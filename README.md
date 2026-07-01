@@ -43,6 +43,7 @@ apps/
         admin-lite/[...trpc]/route.ts   # mounts @repo/plugin-admin-lite's router directly
         profile/[...trpc]/route.ts       # mounts @repo/plugin-profile's router directly
         tasks/[...trpc]/route.ts          # mounts @repo/plugin-tasks's router directly
+        habits/[...trpc]/route.ts          # mounts @repo/plugin-habits's router directly
 
 packages/
   plugin-contract/         # the contract every plugin implements (PluginManifest)
@@ -50,6 +51,7 @@ packages/
   plugin-admin-lite/       # full example plugin: permission-gated CRUD (nav + route + server router)
   plugin-profile/           # example plugin: any-authenticated-user self-service (nav + route + server router)
   plugin-tasks/              # example plugin: private per-user data with its own Prisma model
+  plugin-habits/              # example plugin: one-to-many child entity + server-computed aggregates
 
   core-rbac/               # hasPermissions() — permission-checking utility
   auth/                    # next-auth config (authOptions), SessionUser type
@@ -304,6 +306,13 @@ Existing plugins as reference implementations:
   (not `FORBIDDEN`) for another user's record. Also the reference
   implementation for [dashboard widgets](#request-flow) — see
   `TaskSummaryWidget.tsx`.
+- [`packages/plugin-habits`](packages/plugin-habits) — a private daily habit
+  tracker (`/habits`) with a one-to-many child entity (`Habit` →
+  `HabitCheckin`) and server-computed aggregates (current/best streak),
+  instead of a flat list like `plugin-tasks`. Its `HeatmapGrid` is also a
+  different UI shape (a 12-week grid of toggle buttons, not a table or
+  status columns) — see its README for a real Tailwind content-scanning bug
+  its (mostly unused-elsewhere) utility classes surfaced.
 
 ## Common scripts
 
@@ -376,3 +385,17 @@ Read them before touching plugin, router, or db code.
    Without it, `tsc` fails with `TS2742` ("cannot be named without a
    reference to ...") because `declaration: true` (set in the shared
    tsconfig) can't portably serialize the inferred type.
+10. **Every plugin package's `src/` must be covered by an `@source` glob in
+    `packages/ui/src/styles/globals.css`**, or Tailwind won't generate CSS
+    for utility classes that no *already-scanned* file happens to use yet.
+    This fails silently — no build error, no console warning, the element
+    just renders at `0×0` / no radius / no color, exactly as if the
+    className were misspelled. The current globs
+    (`../../../../apps/**` and `../../../*/src/**`, both relative to that
+    CSS file) cover `apps/web` and every `packages/*/src` by pattern, so a
+    new plugin package needs no changes here — but if you ever restructure
+    where plugin source lives, re-check these paths by literally `cd`-ing
+    into `packages/ui/src/styles/` and running `ls <the-relative-path>`
+    before trusting them. See
+    [`packages/plugin-habits`'s README](packages/plugin-habits#a-real-bug-this-plugins-ui-surfaced)
+    for how this was caught.

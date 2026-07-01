@@ -1,0 +1,79 @@
+import { router, protectedProcedure } from "@repo/trpc";
+import { db } from "@repo/db";
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { computeStreaks, dateKeyToDate, toDateKey, todayKey } from "./streaks";
+
+const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
+
+async function requireOwnHabit(id: string, userId: string) {
+  const habit = await db.habit.findUnique({ where: { id } });
+  // NOT_FOUND (not FORBIDDEN) for a habit that exists but belongs to
+  // someone else — never reveals that the id belongs to another user.
+  if (!habit || habit.ownerId !== userId) throw new TRPCError({ code: "NOT_FOUND" });
+  return habit;
+}
+
+export const habitsRouter = router({
+  list: protectedProcedure.query(async ({ ctx }) => {
+    const habits = await db.habit.findMany({
+      where: { ownerId: ctx.session.userId },
+      include: { checkins: { select: { date: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+
+    return habits.map(({ checkins, ...habit }) => {
+      const dates = checkins.map(c => c.date);
+      const streaks = computeStreaks(dates);
+      return {
+        ...habit,
+        checkinDates: dates.map(toDateKey),
+        currentStreak: streaks.current,
+        bestStreak: streaks.best,
+      };
+    });
+  }),
+
+  create: protectedProcedure
+    .input(z.object({ name: z.string().min(1), description: z.string().optional() }))
+    .mutation(async ({ input, ctx }) => {
+      return db.habit.create({ data: { ...input, ownerId: ctx.session.userId } });
+    }),
+
+  update: protectedProcedure
+    .input(z.object({ id: z.string(), name: z.string().min(1), description: z.string().optional() }))
+    .mutation(async ({ input: { id, ...data }, ctx }) => {
+      await requireOwnHabit(id, ctx.session.userId);
+      return db.habit.update({ where: { id }, data });
+    }),
+
+  delete: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ input, ctx }) => {
+      await requireOwnHabit(input.id, ctx.session.userId);
+      return db.habit.delete({ where: { id: input.id } });
+    }),
+
+  toggleCheckin: protectedProcedure
+    .input(z.object({ habitId: z.string(), date: dateKeySchema }))
+    .mutation(async ({ input, ctx }) => {
+      await requireOwnHabit(input.habitId, ctx.session.userId);
+      if (input.date > todayKey()) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Can't check in for a future date" });
+      }
+
+      const date = dateKeyToDate(input.date);
+      const existing = await db.habitCheckin.findUnique({
+        where: { habitId_date: { habitId: input.habitId, date } },
+      });
+
+      if (existing) {
+        await db.habitCheckin.delete({ where: { id: existing.id } });
+        return { checked: false };
+      }
+      await db.habitCheckin.create({ data: { habitId: input.habitId, date } });
+      return { checked: true };
+    }),
+});
+
+export type HabitsRouter = typeof habitsRouter;

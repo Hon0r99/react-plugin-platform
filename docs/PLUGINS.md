@@ -357,4 +357,9 @@ from, unlike `PluginRoute`).
       row and is assigned to at least one `Role` (via seed or DB).
 - [ ] Any `@/*`-style import inside the plugin package resolves against
       *its own* `tsconfig.json` — if in doubt, use relative imports.
+- [ ] If a component uses a Tailwind utility class no other already-scanned
+      file uses yet (check by actually looking, not guessing), verify it
+      renders styled in the browser — a missing `@source` glob fails
+      silently (0×0, no radius, no color), not with a build error. See the
+      root README's [build rules, #10](../README.md#rules-to-avoid-breaking-the-build).
 - [ ] `pnpm --filter web build` passes, not just `pnpm typecheck`.

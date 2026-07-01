@@ -3,5 +3,12 @@ import { helloPlugin } from "@repo/plugin-hello";
 import { adminLitePlugin } from "@repo/plugin-admin-lite";
 import { profilePlugin } from "@repo/plugin-profile";
 import { tasksPlugin } from "@repo/plugin-tasks";
+import { habitsPlugin } from "@repo/plugin-habits";
 
-export const plugins: PluginManifest[] = [adminLitePlugin, helloPlugin, tasksPlugin, profilePlugin];
+export const plugins: PluginManifest[] = [
+  adminLitePlugin,
+  helloPlugin,
+  tasksPlugin,
+  habitsPlugin,
+  profilePlugin,
+];
