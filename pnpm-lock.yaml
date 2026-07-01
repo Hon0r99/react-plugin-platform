@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@trpc/server':
+      specifier: ^11.10.0
+      version: 11.10.0
     '@types/react':
       specifier: ^19
       version: 19.2.14
@@ -24,6 +27,9 @@ catalogs:
     typescript:
       specifier: ^5
       version: 5.9.3
+    zod:
+      specifier: 4.3.6
+      version: 4.3.6
 
 importers:
 
@@ -188,16 +194,37 @@ importers:
 
   packages/plugin-admin-lite:
     dependencies:
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
       '@repo/plugin-contract':
         specifier: workspace:*
         version: link:../plugin-contract
+      '@repo/trpc':
+        specifier: workspace:*
+        version: link:../trpc
       '@repo/ui':
         specifier: workspace:*
         version: link:../ui
+      '@trpc/server':
+        specifier: 'catalog:'
+        version: 11.10.0(typescript@5.9.3)
+      bcryptjs:
+        specifier: ^2.4.3
+        version: 2.4.3
+      zod:
+        specifier: 'catalog:'
+        version: 4.3.6
     devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      '@types/bcryptjs':
+        specifier: ^2.4.6
+        version: 2.4.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
   packages/plugin-contract:
     dependencies:
@@ -1926,6 +1953,9 @@ packages:
     resolution: {integrity: sha512-lIyg0szRfYbiy67j9KN8IyeD7q7hcmqnJ1ddWmNt19ItGpNN64mnllmxUNFIOdOm6by97jlL6wfpTTJrmnjWAA==}
     engines: {node: '>=6.0.0'}
     hasBin: true
+
+  bcryptjs@2.4.3:
+    resolution: {integrity: sha512-V/Hy/X9Vt7f3BbPJEi8BdVFMByHi+jNXrYkW3huaybV/kQ0KJg0Y6PkEMbn+zeT+i+SiKZ/HMqJGIIt4LZDqNQ==}
 
   bcryptjs@3.0.3:
     resolution: {integrity: sha512-GlF5wPWnSa/X5LKM1o0wz0suXIINz1iHRLvTS+sLyi7XPbe5ycmYI3DlZqVGZZtDgl4DmasFg7gOB3JYbphV5g==}
@@ -5237,6 +5267,8 @@ snapshots:
   balanced-match@4.0.4: {}
 
   baseline-browser-mapping@2.10.0: {}
+
+  bcryptjs@2.4.3: {}
 
   bcryptjs@3.0.3: {}
 

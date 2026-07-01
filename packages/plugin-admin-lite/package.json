@@ -4,11 +4,22 @@
   "private": true,
   "main": "src/manifest.ts",
   "types": "src/manifest.ts",
+  "exports": {
+    ".": "./src/manifest.ts",
+    "./router": "./src/router.ts"
+  },
   "dependencies": {
     "@repo/plugin-contract": "workspace:*",
-    "@repo/ui": "workspace:*"
+    "@repo/ui": "workspace:*",
+    "@repo/trpc": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@trpc/server": "catalog:",
+    "zod": "catalog:",
+    "bcryptjs": "^2.4.3"
   },
   "devDependencies": {
-    "@repo/typescript-config": "workspace:*"
+    "@repo/typescript-config": "workspace:*",
+    "@types/bcryptjs": "^2.4.6",
+    "typescript": "catalog:"
   }
 }
