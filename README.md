@@ -41,11 +41,13 @@ apps/
         context.ts          # tRPC context (loads the session) — shared by every plugin's route
       app/api/trpc/
         admin-lite/[...trpc]/route.ts   # mounts @repo/plugin-admin-lite's router directly
+        profile/[...trpc]/route.ts       # mounts @repo/plugin-profile's router directly
 
 packages/
   plugin-contract/         # the contract every plugin implements (PluginManifest)
   plugin-hello/             # minimal example plugin (nav + route only)
-  plugin-admin-lite/       # full example plugin (nav + route + server router)
+  plugin-admin-lite/       # full example plugin: permission-gated CRUD (nav + route + server router)
+  plugin-profile/           # example plugin: any-authenticated-user self-service (nav + route + server router)
 
   core-rbac/               # hasPermissions() — permission-checking utility
   auth/                    # next-auth config (authOptions), SessionUser type
@@ -275,6 +277,10 @@ Existing plugins as reference implementations:
   `./router` and `./client` exports. Ships a working admin panel (`/admin`)
   for managing users, roles and permissions — see its README for the exact
   procedures and permissions involved.
+- [`packages/plugin-profile`](packages/plugin-profile) — same router/client
+  shape as `plugin-admin-lite`, but its procedures use `protectedProcedure`
+  instead of `withPermission(...)`: a self-service account page (`/profile`)
+  available to any authenticated user, not gated by a specific permission.
 
 ## Common scripts
 

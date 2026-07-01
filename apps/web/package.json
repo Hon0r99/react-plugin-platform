@@ -15,6 +15,7 @@
     "@repo/plugin-admin-lite": "workspace:*",
     "@repo/plugin-contract": "workspace:*",
     "@repo/plugin-hello": "workspace:*",
+    "@repo/plugin-profile": "workspace:*",
     "@repo/ui": "workspace:*",
     "@repo/trpc": "workspace:*",
     "@repo/auth": "workspace:*",
