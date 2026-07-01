@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# `web` — the host application
 
-## Getting Started
+The Next.js (App Router) host for the plugin platform. It doesn't contain
+feature logic itself — it resolves plugin routes, enforces permissions,
+renders the shell/nav, handles auth, and exposes one tRPC endpoint that
+aggregates every plugin's server router.
 
-First, run the development server:
+See the [root README](../../README.md) for the full picture (quick start,
+architecture, RBAC) and [`docs/PLUGINS.md`](../../docs/PLUGINS.md) for how to
+add a new plugin.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Structure
+
+```
+src/
+  app/
+    (shell)/
+      layout.tsx        # requires a session, renders SidebarNav + children
+      page.tsx           # "/" landing page inside the shell
+      [...slug]/page.tsx # resolves a plugin route by pathname, checks permissions
+    login/                # sign-in page (Credentials)
+    api/
+      auth/[...nextauth]/route.ts  # next-auth handler
+      trpc/[...trpc]/route.ts       # tRPC handler — uses appRouter + createContext
+  core/
+    plugins/
+      registry.ts        # client-safe: the list of PluginManifest objects
+      resolve.ts          # resolveRoute(pathname) — looks up a route in the registry
+    auth/getSession.ts    # getServerSession(authOptions) wrapper
+    rbac/Forbidden.tsx    # rendered when a session lacks a route's permissions
+    shell/SidebarNav.tsx  # "use client" — builds nav from registry.ts, filtered by permissions
+  server/
+    router.ts             # appRouter = router(pluginRouters)
+    plugins.ts              # server-only: explicit map of plugin id -> tRPC router
+    context.ts               # tRPC context, loads the session server-side
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local development
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+From the repo root:
+```bash
+docker compose up -d
+pnpm install
+pnpm --filter @repo/db prisma generate
+pnpm --filter @repo/db prisma migrate dev
+pnpm --filter @repo/db prisma db seed
+pnpm dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Requires `apps/web/.env.local` with `DATABASE_URL`, `NEXTAUTH_URL`,
+`NEXTAUTH_SECRET` — see the root README's
+[Quick start](../../README.md#quick-start).
 
-## Learn More
+## Adding a plugin to this app
 
-To learn more about Next.js, take a look at the following resources:
+1. Add the plugin package as a dependency in this `package.json`.
+2. Import its manifest and add it to the array in
+   `src/core/plugins/registry.ts`.
+3. If it has a server router, import it (from the plugin's `./router`
+   subpath) and add it to the map in `src/server/plugins.ts`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Full details, including why the manifest and the server router must stay in
+separate files: [`docs/PLUGINS.md`](../../docs/PLUGINS.md).

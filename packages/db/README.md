@@ -64,7 +64,7 @@ import type { User, Role, Permission } from "@repo/db";
 
 | Email                | Password | Role   |
 |----------------------|----------|--------|
-| `admin@example.co«m` | `admin`  | admin  |
+| `admin@example.com`  | `admin`  | admin  |
 | `viewer@example.com` | `viewer` | viewer |
 
 ## Migrations
