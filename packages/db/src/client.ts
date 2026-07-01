@@ -1,9 +1,13 @@
-import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { config } from "dotenv";
 import { resolve } from "path";
+
+// Next.js (apps/web) already loads .env.local itself; this is only load-bearing
+// for standalone usage of this package (prisma CLI, seed script). dotenv never
+// overrides an already-set env var, so this is a safe no-op in the Next.js case.
+config({ path: resolve(__dirname, "../.env.local") });
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
