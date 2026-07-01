@@ -16,6 +16,7 @@
     "@repo/plugin-contract": "workspace:*",
     "@repo/plugin-hello": "workspace:*",
     "@repo/plugin-profile": "workspace:*",
+    "@repo/plugin-tasks": "workspace:*",
     "@repo/ui": "workspace:*",
     "@repo/trpc": "workspace:*",
     "@repo/auth": "workspace:*",

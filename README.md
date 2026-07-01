@@ -42,12 +42,14 @@ apps/
       app/api/trpc/
         admin-lite/[...trpc]/route.ts   # mounts @repo/plugin-admin-lite's router directly
         profile/[...trpc]/route.ts       # mounts @repo/plugin-profile's router directly
+        tasks/[...trpc]/route.ts          # mounts @repo/plugin-tasks's router directly
 
 packages/
   plugin-contract/         # the contract every plugin implements (PluginManifest)
   plugin-hello/             # minimal example plugin (nav + route only)
   plugin-admin-lite/       # full example plugin: permission-gated CRUD (nav + route + server router)
   plugin-profile/           # example plugin: any-authenticated-user self-service (nav + route + server router)
+  plugin-tasks/              # example plugin: private per-user data with its own Prisma model
 
   core-rbac/               # hasPermissions() — permission-checking utility
   auth/                    # next-auth config (authOptions), SessionUser type
@@ -281,6 +283,12 @@ Existing plugins as reference implementations:
   shape as `plugin-admin-lite`, but its procedures use `protectedProcedure`
   instead of `withPermission(...)`: a self-service account page (`/profile`)
   available to any authenticated user, not gated by a specific permission.
+- [`packages/plugin-tasks`](packages/plugin-tasks) — a private per-user task
+  board (`/tasks`) with its own Prisma model (`Task`). Also uses
+  `protectedProcedure` like `plugin-profile`, but manages a full list of
+  records instead of a single "me" resource — every procedure scopes its
+  query/mutation to `ownerId: ctx.session.userId` and returns `NOT_FOUND`
+  (not `FORBIDDEN`) for another user's record.
 
 ## Common scripts
 
