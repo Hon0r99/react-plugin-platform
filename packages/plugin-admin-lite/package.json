@@ -6,20 +6,30 @@
   "types": "src/manifest.ts",
   "exports": {
     ".": "./src/manifest.ts",
-    "./router": "./src/router.ts"
+    "./router": "./src/router.ts",
+    "./client": "./src/client.ts"
   },
   "dependencies": {
     "@repo/plugin-contract": "workspace:*",
+    "@repo/core-rbac": "workspace:*",
     "@repo/ui": "workspace:*",
     "@repo/trpc": "workspace:*",
     "@repo/db": "workspace:*",
     "@trpc/server": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/react-query": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "superjson": "^2.2.6",
     "zod": "catalog:",
-    "bcryptjs": "^2.4.3"
+    "bcryptjs": "^3.0.3",
+    "lucide-react": "^0.575.0",
+    "next-auth": "catalog:",
+    "react": "catalog:"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/bcryptjs": "^2.4.6",
+    "@types/react": "catalog:",
     "typescript": "catalog:"
   }
 }

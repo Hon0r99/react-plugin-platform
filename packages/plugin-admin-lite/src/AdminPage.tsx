@@ -1,10 +1,59 @@
 "use client";
 
+import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { httpBatchLink } from "@trpc/client";
+import superjson from "superjson";
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
+
+import { trpc } from "./client";
+import { UsersTab } from "./components/UsersTab";
+import { RolesTab } from "./components/RolesTab";
+import { PermissionsTab } from "./components/PermissionsTab";
+
 export function AdminPage() {
+  const [queryClient] = useState(() => new QueryClient());
+  const [trpcClient] = useState(() =>
+    trpc.createClient({
+      links: [
+        httpBatchLink({
+          url: "/api/trpc/admin-lite",
+          transformer: superjson,
+        }),
+      ],
+    })
+  );
+
   return (
-    <div style={{ padding: 24 }}>
-      <h1>Admin</h1>
-      <p>Only admins should see this.</p>
-    </div>
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <div className="flex flex-col gap-6 p-6">
+          <div>
+            <h1 className="text-xl font-semibold">Admin</h1>
+            <p className="text-muted-foreground text-sm">
+              Manage users, roles and permissions.
+            </p>
+          </div>
+
+          <Tabs defaultValue="users">
+            <TabsList>
+              <TabsTrigger value="users">Users</TabsTrigger>
+              <TabsTrigger value="roles">Roles</TabsTrigger>
+              <TabsTrigger value="permissions">Permissions</TabsTrigger>
+            </TabsList>
+            <TabsContent value="users">
+              <UsersTab />
+            </TabsContent>
+            <TabsContent value="roles">
+              <RolesTab />
+            </TabsContent>
+            <TabsContent value="permissions">
+              <PermissionsTab />
+            </TabsContent>
+          </Tabs>
+        </div>
+      </QueryClientProvider>
+    </trpc.Provider>
   );
 }

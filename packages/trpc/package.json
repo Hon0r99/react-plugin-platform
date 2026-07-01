@@ -6,7 +6,8 @@
   "types": "src/index.ts",
   "dependencies": {
     "@trpc/server": "^11.0.0",
-    "@repo/auth": "workspace:*"
+    "@repo/auth": "workspace:*",
+    "superjson": "^2.2.6"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

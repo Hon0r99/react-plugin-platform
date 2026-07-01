@@ -2,6 +2,7 @@ import { router, withPermission } from "@repo/trpc";
 import { db } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { hash } from "bcryptjs";
 
 const usersRouter = router({
   list: withPermission("admin.access").query(async () => {
@@ -47,6 +48,30 @@ const usersRouter = router({
       return user;
     }),
 
+  create: withPermission("admin.users.manage")
+    .input(
+      z.object({
+        name: z.string().min(1),
+        email: z.string().email(),
+        password: z.string().min(8),
+        roleIds: z.array(z.string()).default([]),
+      })
+    )
+    .mutation(async ({ input }) => {
+      const existing = await db.user.findUnique({ where: { email: input.email } });
+      if (existing) throw new TRPCError({ code: "CONFLICT", message: "Email already in use" });
+
+      const passwordHash = await hash(input.password, 12);
+      return db.user.create({
+        data: {
+          name: input.name,
+          email: input.email,
+          passwordHash,
+          roles: { create: input.roleIds.map(roleId => ({ roleId })) },
+        },
+      });
+    }),
+
   assignRole: withPermission("admin.users.manage")
     .input(z.object({ userId: z.string(), roleId: z.string() }))
     .mutation(async ({ input }) => {
@@ -74,8 +99,7 @@ const usersRouter = router({
   resetPassword: withPermission("admin.users.manage")
     .input(z.object({ userId: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ input }) => {
-      const bcrypt = await import("bcryptjs");
-      const passwordHash = await bcrypt.hash(input.newPassword, 12);
+      const passwordHash = await hash(input.newPassword, 12);
       await db.user.update({
         where: { id: input.userId },
         data: { passwordHash },
@@ -176,3 +200,5 @@ export const adminRouter = router({
   roles: rolesRouter,
   permissions: permissionsRouter,
 });
+
+export type AdminRouter = typeof adminRouter;

@@ -1,12 +1,12 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { appRouter } from "@/server/router";
+import { adminRouter } from "@repo/plugin-admin-lite/router";
 import { createContext } from "@/server/context";
 
 const handler = (req: Request) =>
   fetchRequestHandler({
-    endpoint: "/api/trpc",
+    endpoint: "/api/trpc/admin-lite",
     req,
-    router: appRouter,
+    router: adminRouter,
     createContext,
   });
 

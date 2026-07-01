@@ -14,6 +14,24 @@ async function main() {
     create: { key: "admin.access", description: "Access Admin plugin" },
   });
 
+  const pUsersManage = await prisma.permission.upsert({
+    where: { key: "admin.users.manage" },
+    update: {},
+    create: { key: "admin.users.manage", description: "Create users, assign roles, reset passwords" },
+  });
+
+  const pRolesManage = await prisma.permission.upsert({
+    where: { key: "admin.roles.manage" },
+    update: {},
+    create: { key: "admin.roles.manage", description: "Create/edit/delete roles and their permissions" },
+  });
+
+  const pPermissionsManage = await prisma.permission.upsert({
+    where: { key: "admin.permissions.manage" },
+    update: {},
+    create: { key: "admin.permissions.manage", description: "Create/edit/delete permissions" },
+  });
+
   const viewerRole = await prisma.role.upsert({
     where: { name: "viewer" },
     update: {},
@@ -38,11 +56,13 @@ async function main() {
     create: { roleId: adminRole.id, permissionId: pHelloRead.id },
   });
 
-  await prisma.rolePermission.upsert({
-    where: { roleId_permissionId: { roleId: adminRole.id, permissionId: pAdminAccess.id } },
-    update: {},
-    create: { roleId: adminRole.id, permissionId: pAdminAccess.id },
-  });
+  for (const permission of [pAdminAccess, pUsersManage, pRolesManage, pPermissionsManage]) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: adminRole.id, permissionId: permission.id } },
+      update: {},
+      create: { roleId: adminRole.id, permissionId: permission.id },
+    });
+  }
 
   const adminEmail = "admin@example.com";
   const viewerEmail = "viewer@example.com";
