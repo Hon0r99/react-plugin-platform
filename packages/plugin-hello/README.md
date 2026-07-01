@@ -37,5 +37,7 @@ no one can see the nav item or open the route.
 ## Registration
 
 Registered in `apps/web/src/core/plugins/registry.ts` and depended on from
-`apps/web/package.json`. It has no server router, so it does **not** appear
-in `apps/web/src/server/plugins.ts`.
+`apps/web/package.json`. It has no server router, so it does **not** need an
+`apps/web/src/app/api/trpc/<plugin-id>/[...trpc]/route.ts` file — see
+[`packages/plugin-admin-lite`](../plugin-admin-lite) for a plugin that has
+one.
