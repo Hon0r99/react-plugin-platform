@@ -14,11 +14,12 @@ Getting that split wrong is the single most common way to break the build.
 
 ```
 packages/my-plugin/
-  package.json          # exports map: "." (client-safe) + "./router" (server-only, optional)
+  package.json          # exports map: "." (client-safe) + "./router" + "./client" (server API, optional)
   src/
     manifest.ts          # PluginManifest — nav, routes, permissions. Client-safe.
     MyPage.tsx            # the page(s) rendered for the plugin's route(s). "use client" if needed.
     router.ts             # OPTIONAL: tRPC router with DB access. Server-only.
+    client.ts             # OPTIONAL: typed tRPC React client for router.ts. Client-safe.
 ```
 
 A plugin needs **at minimum** a `manifest.ts` exporting a `PluginManifest`
@@ -110,22 +111,30 @@ with a `Module not found` error for `net`/`tls`/etc.
 enum/registry enforcing uniqueness across plugins — pick a namespaced key
 (`"<plugin-id>.<action>"`) to avoid collisions.
 
-## Step 4 (optional) — add a server router
+## Step 4 (optional) — add a server router, client, and API route
 
-Only needed if the plugin has its own API/DB logic. Keep it in a **separate
-file**, exposed via a separate `exports` subpath — never attach a router to
-the `PluginManifest` object.
+Only needed if the plugin has its own API/DB logic. There is **no shared
+merged `appRouter`** in this repo — a plugin that needs a server API owns
+three things end to end: its router, its typed client, and its own API
+endpoint. See
+[Architecture → why each plugin gets its own endpoint](../README.md#why-each-plugin-gets-its-own-trpc-endpoint-and-client-not-one-merged-approuter)
+for the reasoning (short version: a plugin can never depend on `apps/web`,
+even for types, without creating a circular workspace dependency).
+
+### 4a. The router (server-only)
 
 ```json
-// packages/my-plugin/package.json — add the subpath
+// packages/my-plugin/package.json — add the subpaths
 {
   "exports": {
     ".": "./src/manifest.ts",
-    "./router": "./src/router.ts"
+    "./router": "./src/router.ts",
+    "./client": "./src/client.ts"
   },
   "dependencies": {
     "@repo/trpc": "workspace:*",
     "@repo/db": "workspace:*",
+    "@trpc/server": "catalog:",
     "zod": "catalog:"
   }
 }
@@ -142,30 +151,88 @@ export const myPluginRouter = router({
     return db.someModel.findMany();
   }),
 });
+
+export type MyPluginRouter = typeof myPluginRouter;
 ```
 
 `withPermission("key")` builds on `protectedProcedure` — it throws
 `UNAUTHORIZED` if there's no session and `FORBIDDEN` if the session lacks the
 permission. Use bare `procedure` only for genuinely public endpoints.
 
-Wire it into the host **server-only**, in `apps/web/src/server/plugins.ts`:
+### 4b. The client (client-safe — type-only import of the router)
 
-```ts
-import type { AnyRouter } from "@trpc/server";
-import { adminRouter } from "@repo/plugin-admin-lite/router";
-import { myPluginRouter } from "@repo/my-plugin/router";
-
-export const pluginRouters: Record<string, AnyRouter> = {
-  "admin-lite": adminRouter,
-  "my-plugin": myPluginRouter,
-};
+```json
+{ "dependencies": { "@trpc/client": "catalog:", "@trpc/react-query": "catalog:", "@tanstack/react-query": "catalog:", "superjson": "^2.2.6" } }
 ```
 
-That's it — `apps/web/src/server/router.ts` mounts everything in
-`pluginRouters` under `appRouter`, so `my-plugin`'s procedures are reachable
-at `trpc.myPlugin.list` from the client. `apps/web/src/server/plugins.ts` is
-never imported by any client component, so this is where server-only plugin
-code is allowed to live.
+```ts
+// packages/my-plugin/src/client.ts
+"use client";
+import { createTRPCReact } from "@trpc/react-query";
+import type { MyPluginRouter } from "./router"; // type-only — erased, no bundle leak
+
+// The explicit type annotation is required, or `tsc` fails with TS2742.
+export const trpc: ReturnType<typeof createTRPCReact<MyPluginRouter>> =
+  createTRPCReact<MyPluginRouter>();
+```
+
+Use it from your page component, which owns its own `QueryClient` and
+`trpc.Provider` — no changes to `apps/web/src/app/providers.tsx` needed:
+
+```tsx
+// packages/my-plugin/src/MyPage.tsx
+"use client";
+import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { httpBatchLink } from "@trpc/client";
+import superjson from "superjson";
+import { trpc } from "./client";
+
+export function MyPage() {
+  const [queryClient] = useState(() => new QueryClient());
+  const [trpcClient] = useState(() =>
+    trpc.createClient({
+      links: [httpBatchLink({ url: "/api/trpc/my-plugin", transformer: superjson })],
+    })
+  );
+
+  return (
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <MyPageInner />
+      </QueryClientProvider>
+    </trpc.Provider>
+  );
+}
+
+function MyPageInner() {
+  const { data } = trpc.list.useQuery();
+  // ...
+}
+```
+
+### 4c. The API route (host, server-only, thin)
+
+```ts
+// apps/web/src/app/api/trpc/my-plugin/[...trpc]/route.ts
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { myPluginRouter } from "@repo/my-plugin/router";
+import { createContext } from "@/server/context";
+
+const handler = (req: Request) =>
+  fetchRequestHandler({
+    endpoint: "/api/trpc/my-plugin",
+    req,
+    router: myPluginRouter,
+    createContext,
+  });
+
+export { handler as GET, handler as POST };
+```
+
+The URL segment (`my-plugin`) in the route's folder path must exactly match
+the `url` your client's `httpBatchLink` points at. That's the only place
+host and plugin need to agree on a string.
 
 ## Step 5 — register the plugin's permissions
 
@@ -201,8 +268,8 @@ export const plugins: PluginManifest[] = [adminLitePlugin, helloPlugin, myPlugin
 And add `"@repo/my-plugin": "workspace:*"` to `apps/web/package.json`
 dependencies, then `pnpm install`.
 
-If the plugin has a server router, also add it to
-`apps/web/src/server/plugins.ts` as shown in Step 4.
+If the plugin has a server router, also add the thin API route file shown in
+[Step 4c](#4c-the-api-route-host-server-only-thin).
 
 ## Verifying a new plugin end-to-end
 
@@ -213,21 +280,31 @@ If the plugin has a server router, also add it to
 4. `pnpm --filter web build` — this is what actually catches a server-only
    import leaking into `manifest.ts`. If it fails with
    `Module not found: Can't resolve 'net'` (or `'tls'`, `'fs'`, etc.), you
-   imported server-only code from a file on the client bundle's import
-   graph — almost always `manifest.ts` importing `router.ts` directly
-   instead of going through the `./router` subpath + `server/plugins.ts`.
+   imported server-only code *as a value* from a file on the client bundle's
+   import graph — almost always `manifest.ts` importing `router.ts` directly
+   instead of `client.ts` importing it with `import type`.
 5. `pnpm dev`, log in as a user with the new permission, confirm the nav
    item appears and the route renders. Log in as a user without it, confirm
-   the nav item is hidden and the route shows the `Forbidden` page.
+   the nav item is hidden and the route shows the `Forbidden` page. If the
+   plugin has a server API, exercise a query/mutation from its page and
+   confirm it hits `/api/trpc/<plugin-id>` (browser devtools → Network) and
+   returns data, not a 404/`NOT_FOUND`.
 
 ## Checklist (things that have already broken this repo once)
 
-- [ ] `manifest.ts` does not import `@repo/db`, `@repo/trpc`, or any router.
-- [ ] The server router (if any) lives in its own file and is exported via a
-      dedicated `package.json` `exports` subpath, not attached to the
+- [ ] `manifest.ts` does not import `@repo/db`, `@repo/trpc`, or any router
+      *as a value* (type-only imports are fine).
+- [ ] The server router lives in its own file (`router.ts`) and is exported
+      via a dedicated `package.json` `exports` subpath, not attached to the
       manifest object.
-- [ ] The server router is wired in `apps/web/src/server/plugins.ts`, not
-      re-derived from `plugins[]` in the client-shared registry.
+- [ ] The client (`client.ts`) imports the router's **type only**
+      (`import type`), and its exported `trpc` const has an explicit
+      `ReturnType<typeof createTRPCReact<...>>` annotation (avoids TS2742).
+- [ ] The host's API route file for this plugin imports the router as a
+      **value** and matches the URL segment used in the plugin's own
+      `httpBatchLink({ url: ... })`.
+- [ ] The plugin package does not depend on `apps/web`, directly or via a
+      type-only import — that's a circular workspace dependency.
 - [ ] Every `withPermission(...)` key used actually exists as a `Permission`
       row and is assigned to at least one `Role` (via seed or DB).
 - [ ] Any `@/*`-style import inside the plugin package resolves against

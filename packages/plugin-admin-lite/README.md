@@ -1,64 +1,90 @@
 # `@repo/plugin-admin-lite`
 
-Reference plugin with a server API: manages users, roles and permissions
-through a tRPC router backed by `@repo/db`. Use this as the reference when
-your plugin needs its own database-backed logic — see
-[`docs/PLUGINS.md`](../../docs/PLUGINS.md) for the full authoring guide.
+Reference plugin with a full admin panel: manages users, roles and
+permissions through a self-contained tRPC router + client, backed by
+`@repo/db`. Use this as the reference when your plugin needs its own
+database-backed logic — see [`docs/PLUGINS.md`](../../docs/PLUGINS.md) for
+the general authoring guide.
 
 ## Structure
 
 ```
 src/
-  manifest.ts   # PluginManifest — nav + route. Client-safe, no db/tRPC imports.
-  AdminPage.tsx  # the page rendered at /admin
-  router.ts      # tRPC router (users / roles / permissions). Server-only.
+  manifest.ts    # PluginManifest — nav + route. Client-safe, no db/tRPC value imports.
+  router.ts       # tRPC router (users / roles / permissions). Server-only.
+  client.ts       # Typed tRPC React client for router.ts. Client-safe (type-only router import).
+  hooks/
+    useHasPermission.ts   # session-permission check, mirrors @repo/core-rbac's hasPermissions
+  AdminPage.tsx    # /admin route: sets up QueryClient + trpc.Provider, renders the tabs
+  components/
+    UsersTab.tsx        # user table, create user, assign/remove roles, reset password
+    RolesTab.tsx         # role table, create/edit/delete, manage a role's permissions
+    PermissionsTab.tsx   # permission table, create/edit/delete
 ```
 
-`package.json` exposes two entry points:
+`package.json` exposes three entry points:
 
 ```json
 {
   "exports": {
     ".": "./src/manifest.ts",
-    "./router": "./src/router.ts"
+    "./router": "./src/router.ts",
+    "./client": "./src/client.ts"
   }
 }
 ```
 
-`.` (the default import, `@repo/plugin-admin-lite`) is what
-`apps/web/src/core/plugins/registry.ts` imports — it must stay client-safe.
-`./router` (`@repo/plugin-admin-lite/router`) is imported **only** from
-`apps/web/src/server/plugins.ts`, a server-only file. **`manifest.ts` never
-imports `router.ts`** — that's what keeps `@repo/db` (and the `pg` driver,
-which uses Node's `net`/`tls`) out of the browser bundle. See
-[Architecture → the client/server split](../../README.md#the-clientserver-split--the-most-important-architectural-rule)
-for why this matters.
+- `.` (`@repo/plugin-admin-lite`) — what `apps/web/src/core/plugins/registry.ts`
+  imports. Must stay client-safe.
+- `./router` (`@repo/plugin-admin-lite/router`) — imported as a **value**
+  only from `apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts`, a
+  server-only Next.js route file.
+- `./client` (`@repo/plugin-admin-lite/client`) — imported by `AdminPage.tsx`
+  and the `*Tab.tsx` components. It imports `router.ts`'s `AdminRouter`
+  **type only**, so `@repo/db` never reaches the browser bundle.
+
+There is no merged host-side `appRouter` — this plugin's API is served at
+its own endpoint, `/api/trpc/admin-lite`, and consumed by its own
+`createTRPCReact<AdminRouter>()` client. See
+[Architecture → why each plugin gets its own endpoint](../../README.md#why-each-plugin-gets-its-own-trpc-endpoint-and-client-not-one-merged-approuter).
 
 ## Server router (`adminRouter`)
 
 Three sub-routers, each procedure guarded with `withPermission(...)`:
 
-- `users` — `list`, `get`, `assignRole`, `removeRole`, `resetPassword`
-  (requires `admin.access` for reads, `admin.users.manage` for mutations)
+- `users` — `list`, `get`, `create`, `assignRole`, `removeRole`,
+  `resetPassword` (requires `admin.access` for reads, `admin.users.manage`
+  for mutations). `removeRole` refuses to let a user remove their own
+  `admin` role.
 - `roles` — `list`, `create`, `update`, `delete`, `assignPermission`,
-  `removePermission` (requires `admin.access` / `admin.roles.manage`)
+  `removePermission` (requires `admin.access` / `admin.roles.manage`).
+  `delete` refuses to delete a role that still has users assigned.
 - `permissions` — `list`, `create`, `update`, `delete` (requires
-  `admin.access` / `admin.permissions.manage`)
+  `admin.access` / `admin.permissions.manage`).
 
-Mounted in `apps/web/src/server/plugins.ts` under the key `"admin-lite"`, so
-procedures are reachable as `trpc.adminLite.users.list` etc. from the
-client — once a tRPC client is wired up in `apps/web` (not yet present, see
-`packages/trpc/README.md`).
+## UI (`/admin`)
+
+Three tabs — Users, Roles, Permissions — each a table plus dialogs for the
+mutations above. Mutation buttons/dialogs are hidden (not just
+disabled-on-submit) unless the current session has the matching `*.manage`
+permission, via `useHasPermission` — this is a UX convenience only, the real
+enforcement is server-side in `router.ts`. Destructive actions (delete role,
+delete permission) go through a confirmation `AlertDialog`.
+
+`AdminPage.tsx` creates its own `QueryClient` and `trpc.Provider` locally —
+no changes to `apps/web/src/app/providers.tsx` are needed to add or remove
+this plugin.
 
 ## Permissions used
 
 `admin.access`, `admin.users.manage`, `admin.roles.manage`,
-`admin.permissions.manage` — seeded (partially: only `admin.access` today)
-in `packages/db/prisma/seed.ts` and assigned to the `admin` role. If you add
-a feature gated by a new key, add it to the seed too.
+`admin.permissions.manage` — all seeded in `packages/db/prisma/seed.ts` and
+assigned to the `admin` role. If you add a feature gated by a new key, add
+it to the seed too (see [`docs/PLUGINS.md`](../../docs/PLUGINS.md#step-5--register-the-plugins-permissions)).
 
 ## Registration
 
-Registered in `apps/web/src/core/plugins/registry.ts` (client-safe manifest)
-**and** `apps/web/src/server/plugins.ts` (server router), plus
-`"@repo/plugin-admin-lite": "workspace:*"` in `apps/web/package.json`.
+Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
+manifest), `apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts`
+(server router), plus `"@repo/plugin-admin-lite": "workspace:*"` in
+`apps/web/package.json`.

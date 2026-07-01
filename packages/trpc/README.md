@@ -40,17 +40,23 @@ export const myRouter = router({
 });
 ```
 
+The base `t` instance (`packages/trpc/src/trpc.ts`) is created with the
+`superjson` transformer, so `Date`/`Map`/`Set`/etc. survive the wire intact —
+every router built from `router`/`procedure` here inherits it automatically.
+No per-router transformer config needed.
+
 **`Context`** — `{ session: SessionUser | null }`. Built per-request in
 `apps/web/src/server/context.ts` via `getServerSession(authOptions)`.
 
 ## Wiring a router into the host
 
-This package only provides the building blocks. A plugin's router still
-needs to be:
-1. Exported from a **separate, server-only file** in the plugin package
-   (not from its `manifest.ts` — see [`docs/PLUGINS.md`](../../docs/PLUGINS.md)).
-2. Added to `apps/web/src/server/plugins.ts`, which
-   `apps/web/src/server/router.ts` aggregates into the root `appRouter`.
+This package only provides the building blocks — it does not aggregate
+routers. There is no shared merged `appRouter` in this repo: each plugin
+with a server router owns its own tRPC endpoint and its own typed client
+(`@repo/plugin-x/client`, built with `createTRPCReact`), and the host mounts
+that router at a matching URL (`apps/web/src/app/api/trpc/<plugin-id>/[...trpc]/route.ts`).
+See [`docs/PLUGINS.md`](../../docs/PLUGINS.md) for the full recipe and why a
+plugin can't depend on a host-owned router type.
 
 Never call `fetchRequestHandler` with a stub `createContext: () => ({})` —
 that leaves `ctx.session` always `undefined`, silently breaking every

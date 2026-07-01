@@ -62,10 +62,14 @@ import type { User, Role, Permission } from "@repo/db";
 
 ## Seeded accounts
 
-| Email                | Password | Role   |
-|----------------------|----------|--------|
-| `admin@example.com`  | `admin`  | admin  |
-| `viewer@example.com` | `viewer` | viewer |
+| Email                | Password | Role   | Permissions granted |
+|----------------------|----------|--------|----------------------|
+| `admin@example.com`  | `admin`  | admin  | `hello.read`, `admin.access`, `admin.users.manage`, `admin.roles.manage`, `admin.permissions.manage` |
+| `viewer@example.com` | `viewer` | viewer | `hello.read` |
+
+The `admin` role has every `admin.*` permission, so the seeded admin account
+can fully use `plugin-admin-lite`'s panel at `/admin` (create users, manage
+roles/permissions), not just view it.
 
 ## Migrations
 ```bash

@@ -2,8 +2,8 @@
 
 The Next.js (App Router) host for the plugin platform. It doesn't contain
 feature logic itself — it resolves plugin routes, enforces permissions,
-renders the shell/nav, handles auth, and exposes one tRPC endpoint that
-aggregates every plugin's server router.
+renders the shell/nav, handles auth, and mounts each plugin's tRPC router at
+its own dedicated API endpoint.
 
 See the [root README](../../README.md) for the full picture (quick start,
 architecture, RBAC) and [`docs/PLUGINS.md`](../../docs/PLUGINS.md) for how to
@@ -20,8 +20,8 @@ src/
       [...slug]/page.tsx # resolves a plugin route by pathname, checks permissions
     login/                # sign-in page (Credentials)
     api/
-      auth/[...nextauth]/route.ts  # next-auth handler
-      trpc/[...trpc]/route.ts       # tRPC handler — uses appRouter + createContext
+      auth/[...nextauth]/route.ts        # next-auth handler
+      trpc/admin-lite/[...trpc]/route.ts   # mounts @repo/plugin-admin-lite's router
   core/
     plugins/
       registry.ts        # client-safe: the list of PluginManifest objects
@@ -30,10 +30,13 @@ src/
     rbac/Forbidden.tsx    # rendered when a session lacks a route's permissions
     shell/SidebarNav.tsx  # "use client" — builds nav from registry.ts, filtered by permissions
   server/
-    router.ts             # appRouter = router(pluginRouters)
-    plugins.ts              # server-only: explicit map of plugin id -> tRPC router
-    context.ts               # tRPC context, loads the session server-side
+    context.ts             # tRPC context, loads the session server-side — shared by every plugin's route
 ```
+
+There is no merged `appRouter`: each plugin with a server API gets its own
+`api/trpc/<plugin-id>/[...trpc]/route.ts` file mounting that plugin's router
+directly, and its own typed client (`@repo/plugin-x/client`). See
+[root README → why each plugin gets its own endpoint](../../README.md#why-each-plugin-gets-its-own-trpc-endpoint-and-client-not-one-merged-approuter).
 
 ## Local development
 
@@ -56,8 +59,9 @@ Requires `apps/web/.env.local` with `DATABASE_URL`, `NEXTAUTH_URL`,
 1. Add the plugin package as a dependency in this `package.json`.
 2. Import its manifest and add it to the array in
    `src/core/plugins/registry.ts`.
-3. If it has a server router, import it (from the plugin's `./router`
-   subpath) and add it to the map in `src/server/plugins.ts`.
+3. If it has a server router, add a thin
+   `src/app/api/trpc/<plugin-id>/[...trpc]/route.ts` mounting it (copy
+   `admin-lite`'s route file and swap the router/plugin id).
 
 Full details, including why the manifest and the server router must stay in
 separate files: [`docs/PLUGINS.md`](../../docs/PLUGINS.md).

@@ -38,9 +38,9 @@ apps/
         plugins/           # registry.ts, resolve.ts — client-safe plugin wiring
         auth/, rbac/, shell/
       server/
-        router.ts          # appRouter = aggregation of plugin server routers
-        plugins.ts          # explicit, server-only list of plugin routers
-        context.ts          # tRPC context (loads the session)
+        context.ts          # tRPC context (loads the session) — shared by every plugin's route
+      app/api/trpc/
+        admin-lite/[...trpc]/route.ts   # mounts @repo/plugin-admin-lite's router directly
 
 packages/
   plugin-contract/         # the contract every plugin implements (PluginManifest)
@@ -147,12 +147,15 @@ apps/web/src/app/(shell)/[...slug]/page.tsx   (server component)
 ```
 
 ```
-apps/web/src/app/api/trpc/[...trpc]/route.ts
+apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts
   └─ createContext()  → loads session via getServerSession(authOptions)
-  └─ appRouter         → apps/web/src/server/router.ts
-                           = router(pluginRouters)   (apps/web/src/server/plugins.ts)
+  └─ adminRouter       → @repo/plugin-admin-lite/router (the plugin's own tRPC router)
   └─ each procedure guarded by withPermission("...") from @repo/trpc
 ```
+
+Each plugin with a server API gets its **own** dedicated route file and its
+**own** endpoint (`/api/trpc/<plugin-id>`) — there is no single merged
+`appRouter` for every plugin. See below for why.
 
 ### The client/server split — the most important architectural rule
 
@@ -183,25 +186,54 @@ separate file/module and is exposed through a dedicated `package.json`
 {
   "exports": {
     ".": "./src/manifest.ts",
-    "./router": "./src/router.ts"
+    "./router": "./src/router.ts",
+    "./client": "./src/client.ts"
   }
 }
 ```
 
-The host wires it explicitly, server-only, in `apps/web/src/server/plugins.ts`
-— this file is never imported by any client component:
+`router.ts` is imported, as a **value**, only from a server-only Next.js
+route file (`apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts`) —
+never from `manifest.ts`, never from anything a client component touches.
+
+### Why each plugin gets its own tRPC endpoint and client (not one merged `appRouter`)
+
+A plugin package must not depend on `apps/web` — that would be a circular
+workspace dependency (`apps/web` already depends on the plugin) and
+Turborepo's task graph would refuse to build it. That constraint rules out
+the seemingly obvious design of "one root `appRouter` type, imported by both
+the host and every plugin's client." Instead, each plugin that has a server
+router owns a fully self-contained tRPC client, typed against **its own**
+router only:
 
 ```ts
-import type { AnyRouter } from "@trpc/server";
-import { adminRouter } from "@repo/plugin-admin-lite/router";
+// packages/plugin-admin-lite/src/client.ts
+import { createTRPCReact } from "@trpc/react-query";
+import type { AdminRouter } from "./router"; // type-only — erased, no bundle leak
 
-export const pluginRouters: Record<string, AnyRouter> = {
-  "admin-lite": adminRouter,
-};
+export const trpc = createTRPCReact<AdminRouter>();
 ```
 
-`apps/web/src/server/router.ts` just aggregates that map into the root
-`appRouter`. See [docs/PLUGINS.md](docs/PLUGINS.md) for the full walkthrough.
+The plugin's page component (`AdminPage.tsx`) creates its own `QueryClient`
+and `trpc.Provider`, pointed at its own endpoint:
+
+```ts
+httpBatchLink({ url: "/api/trpc/admin-lite", transformer: superjson })
+```
+
+And the host mounts that same router, unmodified, at the matching URL:
+
+```ts
+// apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts
+import { adminRouter } from "@repo/plugin-admin-lite/router";
+fetchRequestHandler({ endpoint: "/api/trpc/admin-lite", router: adminRouter, createContext });
+```
+
+The only coupling between host and plugin is the URL prefix
+(`admin-lite`) — no shared merged type, no risk of one plugin's routes
+colliding with another's, and the plugin package works as a fully
+independent unit. See [docs/PLUGINS.md](docs/PLUGINS.md) for the full,
+step-by-step version of this recipe.
 
 ## Auth & RBAC
 
@@ -239,8 +271,10 @@ Existing plugins as reference implementations:
 - [`packages/plugin-hello`](packages/plugin-hello) — minimal: one nav item,
   one route, no server router.
 - [`packages/plugin-admin-lite`](packages/plugin-admin-lite) — full example:
-  nav + route + a real tRPC router doing DB reads/writes, wired through the
-  `./router` export.
+  nav + route + a self-contained tRPC router/client pair, wired through the
+  `./router` and `./client` exports. Ships a working admin panel (`/admin`)
+  for managing users, roles and permissions — see its README for the exact
+  procedures and permissions involved.
 
 ## Common scripts
 
@@ -269,15 +303,18 @@ pnpm --filter @repo/db prisma studio
 These are not style preferences — each one previously broke this repo.
 Read them before touching plugin, router, or db code.
 
-1. **Never import `@repo/db`, `@repo/trpc`, or any tRPC router from a
-   plugin's `manifest.ts`** (the default `.` export). That file is on the
-   client bundle's import graph via `SidebarNav.tsx`. Server-only code goes
-   in a separate file exposed via a `package.json` `exports` subpath (see
-   [docs/PLUGINS.md](docs/PLUGINS.md)).
+1. **Never import `@repo/db`, `@repo/trpc`, or any tRPC router *as a value*
+   from a plugin's `manifest.ts`** (the default `.` export). That file is on
+   the client bundle's import graph via `SidebarNav.tsx`. Server-only code
+   goes in a separate file exposed via a `package.json` `exports` subpath
+   (see [docs/PLUGINS.md](docs/PLUGINS.md)). A **type-only** import
+   (`import type { AdminRouter } from "./router"`) is fine anywhere,
+   including in a plugin's own client file — it's erased at compile time and
+   never reaches a bundler.
 2. **`@repo/db` exports both `prisma` and `db`** (the same client, `db` is an
    alias). Either name works — don't assume only one is available before
    checking `packages/db/src/index.ts`.
-3. **The tRPC route handler must use the real `createContext`**
+3. **A tRPC route handler must use the real `createContext`**
    (`apps/web/src/server/context.ts`), not a stub `() => ({})`. A stub
    context makes `ctx.session` always `undefined`, so every
    `protectedProcedure`/`withPermission` silently fails with `UNAUTHORIZED`
@@ -299,3 +336,14 @@ Read them before touching plugin, router, or db code.
    #4 above are build-time/webpack issues, not type errors). Before
    considering a plugin or infra change done, also run
    `pnpm --filter web build`.
+8. **A plugin must never depend on `apps/web`, not even for types.** It
+   would create a circular workspace dependency (`apps/web` → plugin →
+   `apps/web`) that Turborepo's `dependsOn: ["^build"]` task graph can't
+   resolve. This is why each plugin owns its own tRPC client typed to its
+   own router, instead of importing a shared `AppRouter` type from the host.
+9. **A tRPC router/client pair needs an explicit type annotation on the
+   exported client**, e.g.
+   `export const trpc: ReturnType<typeof createTRPCReact<AdminRouter>> = ...`.
+   Without it, `tsc` fails with `TS2742` ("cannot be named without a
+   reference to ...") because `declaration: true` (set in the shared
+   tsconfig) can't portably serialize the inferred type.
