@@ -16,7 +16,7 @@ src/
   app/
     (shell)/
       layout.tsx        # requires a session, renders SidebarNav + children
-      page.tsx           # "/" landing page inside the shell
+      page.tsx           # "/" dashboard — renders every plugin's registered widgets
       [...slug]/page.tsx # resolves a plugin route by pathname, checks permissions
     login/                # sign-in page (Credentials)
     api/

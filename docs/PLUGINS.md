@@ -271,6 +271,54 @@ dependencies, then `pnpm install`.
 If the plugin has a server router, also add the thin API route file shown in
 [Step 4c](#4c-the-api-route-host-server-only-thin).
 
+## Step 7 (optional) — contribute a dashboard widget
+
+The host's `/` page (`apps/web/src/app/(shell)/page.tsx`) renders a grid of
+widgets collected from every plugin's `PluginManifest.widgets` — the same
+pattern as `nav`, but for the dashboard instead of the sidebar. Add one if
+your plugin has something worth a glance at a glance (a count, an upcoming
+item, a status).
+
+A widget component must be **fully self-contained** — like a route's page
+component, it sets up its own data fetching (its own tRPC provider, if it
+needs one) and receives no props from the host:
+
+```tsx
+// packages/my-plugin/src/MySummaryWidget.tsx
+"use client";
+import { trpc } from "./client";
+
+export function MySummaryWidget() {
+  const query = trpc.list.useQuery();
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border p-4">
+      <h2 className="text-sm font-medium">My Plugin</h2>
+      <p className="text-sm">{query.data?.length ?? 0} items</p>
+    </div>
+  );
+}
+```
+
+If the widget needs the plugin's own tRPC client, extract the
+`QueryClient`/`trpc.Provider` bootstrap into a shared `<MyPluginProvider>`
+so the route's page and the widget don't duplicate it — see
+`@repo/plugin-tasks`'s `TasksProvider.tsx`, reused by both `TasksPage` and
+`TaskSummaryWidget`.
+
+```ts
+// packages/my-plugin/src/manifest.ts
+export const myPlugin: PluginManifest = {
+  // ...nav, routes...
+  widgets: [{ id: "my-plugin-summary", component: MySummaryWidget, order: 10 }],
+};
+```
+
+No further host wiring needed — `apps/web/src/app/(shell)/page.tsx` reads
+`plugins[].widgets` from the same registry `nav`/`routes` already come
+from. If the widget should only show for some users, set
+`requiredPermissions` on the widget itself (there's no route to infer it
+from, unlike `PluginRoute`).
+
 ## Verifying a new plugin end-to-end
 
 1. `pnpm install` (new workspace deps).

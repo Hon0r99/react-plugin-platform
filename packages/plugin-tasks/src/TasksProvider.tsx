@@ -1,0 +1,28 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { httpBatchLink } from "@trpc/client";
+import superjson from "superjson";
+
+import { trpc } from "./client";
+
+/**
+ * Shared by TasksPage and TaskSummaryWidget — each mounts its own instance
+ * (own QueryClient, own tRPC client), since there is no app-wide provider
+ * for this plugin's client. See docs/PLUGINS.md.
+ */
+export function TasksProvider({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient());
+  const [trpcClient] = useState(() =>
+    trpc.createClient({
+      links: [httpBatchLink({ url: "/api/trpc/tasks", transformer: superjson })],
+    })
+  );
+
+  return (
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </trpc.Provider>
+  );
+}

@@ -1,5 +1,6 @@
 import type { PluginManifest } from "@repo/plugin-contract";
 import { TasksPage } from "./TasksPage";
+import { TaskSummaryWidget } from "./TaskSummaryWidget";
 
 export const tasksPlugin: PluginManifest = {
   id: "tasks",
@@ -15,4 +16,5 @@ export const tasksPlugin: PluginManifest = {
       // everyone's tasks" permission. See router.ts.
     },
   ],
+  widgets: [{ id: "tasks-summary", component: TaskSummaryWidget, order: 10 }],
 };

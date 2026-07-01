@@ -1,9 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink } from "@trpc/client";
-import superjson from "superjson";
 import { ArrowLeft, ArrowRight, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 
 import { Badge } from "@repo/ui/components/badge";
@@ -33,6 +30,7 @@ import {
 } from "@repo/ui/components/alert-dialog";
 
 import { trpc, type RouterOutputs } from "./client";
+import { TasksProvider } from "./TasksProvider";
 
 type Task = RouterOutputs["list"][number];
 type Status = Task["status"];
@@ -44,30 +42,21 @@ const COLUMNS: { status: Status; label: string }[] = [
 ];
 
 export function TasksPage() {
-  const [queryClient] = useState(() => new QueryClient());
-  const [trpcClient] = useState(() =>
-    trpc.createClient({
-      links: [httpBatchLink({ url: "/api/trpc/tasks", transformer: superjson })],
-    })
-  );
-
   return (
-    <trpc.Provider client={trpcClient} queryClient={queryClient}>
-      <QueryClientProvider client={queryClient}>
-        <div className="flex flex-col gap-6 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-xl font-semibold">Tasks</h1>
-              <p className="text-muted-foreground text-sm">
-                Your own task list — private to you.
-              </p>
-            </div>
-            <TaskFormDialog />
+    <TasksProvider>
+      <div className="flex flex-col gap-6 p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-semibold">Tasks</h1>
+            <p className="text-muted-foreground text-sm">
+              Your own task list — private to you.
+            </p>
           </div>
-          <TaskBoard />
+          <TaskFormDialog />
         </div>
-      </QueryClientProvider>
-    </trpc.Provider>
+        <TaskBoard />
+      </div>
+    </TasksProvider>
   );
 }
 

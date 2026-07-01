@@ -11,10 +11,12 @@ gated) or `plugin-profile` (a singleton "me" resource).
 
 ```
 src/
-  manifest.ts     # PluginManifest — nav + route. No requiredPermissions.
-  router.ts        # tRPC router (list/create/update/setStatus/delete). Server-only.
-  client.ts         # Typed tRPC React client for router.ts. Client-safe.
-  TasksPage.tsx      # /tasks route: sets up QueryClient + trpc.Provider, renders the board
+  manifest.ts             # PluginManifest — nav + route + widget. No requiredPermissions.
+  router.ts                # tRPC router (list/create/update/setStatus/delete). Server-only.
+  client.ts                 # Typed tRPC React client for router.ts. Client-safe.
+  TasksProvider.tsx           # QueryClient + trpc.Provider bootstrap, shared by the two below
+  TasksPage.tsx                # /tasks route: renders the board inside <TasksProvider>
+  TaskSummaryWidget.tsx         # dashboard widget: counts + upcoming/overdue tasks
 ```
 
 Same three-entry-point `exports` map and per-plugin endpoint
@@ -61,6 +63,17 @@ check "can user A create/reassign a task for user B") and matches the
 "strictly private" model above. Supporting assignment would mean adding an
 `assigneeId` field, a permission to assign to others, and a user-picker in
 the UI — a bigger, separate feature.
+
+## Dashboard widget (`TaskSummaryWidget`)
+
+Registered via `PluginManifest.widgets` (see
+[docs/PLUGINS.md → Step 7](../../docs/PLUGINS.md#step-7-optional--contribute-a-dashboard-widget)),
+rendered by the host on `/`. Shows counts per status and up to five
+upcoming/overdue tasks (sorted by `dueDate`, `DONE` tasks excluded,
+overdue ones highlighted). Reuses `TasksProvider` — a widget is just as
+self-contained as a route's page component, so it needs its own tRPC
+provider too; extracting `TasksProvider` is what lets `TasksPage` and
+`TaskSummaryWidget` share that setup instead of duplicating it.
 
 ## Registration
 

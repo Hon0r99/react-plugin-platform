@@ -15,7 +15,7 @@ Add the package to your plugin:
 
 Import types:
 ```ts
-import type { PluginManifest, PluginRoute, NavItem, Permission } from "@repo/plugin-contract";
+import type { PluginManifest, PluginRoute, NavItem, DashboardWidget, Permission } from "@repo/plugin-contract";
 ```
 
 ## API
@@ -51,5 +51,20 @@ export const manifest: PluginManifest = {
 | `label` | `string`     | Display name        |
 | `href`  | `/${string}` | Navigation link     |
 | `order` | `number`     | Optional sort order |
+
+**`DashboardWidget`** — an optional card a plugin contributes to the host's
+`/` dashboard (`PluginManifest.widgets`):
+
+| Field                 | Type            | Description                                          |
+|-----------------------|-----------------|-------------------------------------------------------|
+| `id`                  | `string`        | Unique across all plugins' widgets                    |
+| `component`           | `ComponentType` | Self-contained — sets up its own data fetching, no props passed |
+| `order`               | `number`        | Optional sort order                                    |
+| `requiredPermissions` | `Permission[]`  | Optional; hidden if the session lacks these            |
+
+Unlike `PluginRoute`, a widget has no matching page — nothing resolves its
+permissions from a route, so it must declare `requiredPermissions` itself
+if it needs gating. See `@repo/plugin-tasks`'s `TaskSummaryWidget` for a
+reference implementation (ungated, since tasks require no permission).
 
 **`Permission`** — a plain string, e.g. `"plugin-hello:view"`.

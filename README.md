@@ -33,7 +33,7 @@ permissions, and (optionally) a server API.
 apps/
   web/                     # the host application (Next.js)
     src/
-      app/                 # routes: (shell)/[...slug], login, api/*
+      app/                 # routes: (shell)/page.tsx (dashboard), (shell)/[...slug], login, api/*
       core/
         plugins/           # registry.ts, resolve.ts — client-safe plugin wiring
         auth/, rbac/, shell/
@@ -149,6 +149,19 @@ apps/web/src/app/(shell)/[...slug]/page.tsx   (server component)
   └─ hasPermissions(session.permissions, route.requiredPermissions)
   └─ renders route.component                    (the plugin's page)
 ```
+
+```
+apps/web/src/app/(shell)/page.tsx   ("/" — the dashboard, a server component)
+  └─ plugins.flatMap(p => p.widgets ?? [])   → every registered widget
+  └─ hasPermissions(session.permissions, widget.requiredPermissions)
+  └─ renders <widget.component /> for each one that passes, sorted by `order`
+```
+
+Same idea as `nav`, one level up: a plugin optionally lists `widgets` on its
+manifest; the host collects and renders them, permission-filtered, on `/`.
+Nothing plugin-specific lives in the host — adding a widget to a new plugin
+requires no host changes beyond the one-time registry entry every plugin
+already needs. See [docs/PLUGINS.md → Step 7](docs/PLUGINS.md#step-7-optional--contribute-a-dashboard-widget).
 
 ```
 apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts
@@ -288,7 +301,9 @@ Existing plugins as reference implementations:
   `protectedProcedure` like `plugin-profile`, but manages a full list of
   records instead of a single "me" resource — every procedure scopes its
   query/mutation to `ownerId: ctx.session.userId` and returns `NOT_FOUND`
-  (not `FORBIDDEN`) for another user's record.
+  (not `FORBIDDEN`) for another user's record. Also the reference
+  implementation for [dashboard widgets](#request-flow) — see
+  `TaskSummaryWidget.tsx`.
 
 ## Common scripts
 
