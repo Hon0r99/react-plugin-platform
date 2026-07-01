@@ -44,6 +44,7 @@ apps/
         profile/[...trpc]/route.ts       # mounts @repo/plugin-profile's router directly
         tasks/[...trpc]/route.ts          # mounts @repo/plugin-tasks's router directly
         habits/[...trpc]/route.ts          # mounts @repo/plugin-habits's router directly
+        pomodoro/[...trpc]/route.ts         # mounts @repo/plugin-pomodoro's router directly
 
 packages/
   plugin-contract/         # the contract every plugin implements (PluginManifest)
@@ -52,6 +53,7 @@ packages/
   plugin-profile/           # example plugin: any-authenticated-user self-service (nav + route + server router)
   plugin-tasks/              # example plugin: private per-user data with its own Prisma model
   plugin-habits/              # example plugin: one-to-many child entity + server-computed aggregates
+  plugin-pomodoro/             # example plugin: server-anchored live timer instead of forms
 
   core-rbac/               # hasPermissions() — permission-checking utility
   auth/                    # next-auth config (authOptions), SessionUser type
@@ -313,6 +315,13 @@ Existing plugins as reference implementations:
   different UI shape (a 12-week grid of toggle buttons, not a table or
   status columns) — see its README for a real Tailwind content-scanning bug
   its (mostly unused-elsewhere) utility classes surfaced.
+- [`packages/plugin-pomodoro`](packages/plugin-pomodoro) — a private
+  Pomodoro timer (`/pomodoro`), no forms or dialogs at all — just a
+  server-anchored live countdown (client stores `startedAt`/`durationSec`
+  from the server and recomputes `remaining` every tick, so a page refresh
+  mid-session doesn't reset it) that auto-transitions between `WORK` and
+  `BREAK` phases via its `complete` procedure, which re-checks the deadline
+  server-side rather than trusting the client's claim that time is up.
 
 ## Common scripts
 

@@ -1,0 +1,107 @@
+import { router, protectedProcedure } from "@repo/trpc";
+import { db } from "@repo/db";
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+
+const WORK_DURATION_SEC = 25 * 60;
+const BREAK_DURATION_SEC = 5 * 60;
+
+function startOfUTCDay(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+async function requireOwnSession(id: string, userId: string) {
+  const session = await db.pomodoroSession.findUnique({ where: { id } });
+  // NOT_FOUND (not FORBIDDEN) for a session that exists but belongs to
+  // someone else — never reveals that the id belongs to another user.
+  if (!session || session.ownerId !== userId) throw new TRPCError({ code: "NOT_FOUND" });
+  return session;
+}
+
+export const pomodoroRouter = router({
+  status: protectedProcedure.query(async ({ ctx }) => {
+    const [active, completedToday] = await Promise.all([
+      db.pomodoroSession.findFirst({
+        where: { ownerId: ctx.session.userId, completedAt: null },
+      }),
+      db.pomodoroSession.count({
+        where: {
+          ownerId: ctx.session.userId,
+          phase: "WORK",
+          completed: true,
+          completedAt: { gte: startOfUTCDay(new Date()) },
+        },
+      }),
+    ]);
+    return { active, completedToday };
+  }),
+
+  // Always starts a WORK session — a Pomodoro always begins with focus
+  // time; breaks only ever happen via the auto-transition in `complete`.
+  start: protectedProcedure.mutation(async ({ ctx }) => {
+    const active = await db.pomodoroSession.findFirst({
+      where: { ownerId: ctx.session.userId, completedAt: null },
+    });
+    if (active) {
+      throw new TRPCError({ code: "CONFLICT", message: "A session is already running" });
+    }
+
+    return db.pomodoroSession.create({
+      data: {
+        ownerId: ctx.session.userId,
+        phase: "WORK",
+        startedAt: new Date(),
+        durationSec: WORK_DURATION_SEC,
+      },
+    });
+  }),
+
+  // Called by the client once its local countdown reaches zero. Verifies
+  // the planned end has actually passed (can't complete early — that's
+  // what `stop` is for) and starts the next phase automatically.
+  complete: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const session = await requireOwnSession(input.id, ctx.session.userId);
+      if (session.completedAt) {
+        throw new TRPCError({ code: "CONFLICT", message: "Session already ended" });
+      }
+      const plannedEnd = session.startedAt.getTime() + session.durationSec * 1000;
+      if (Date.now() < plannedEnd) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Session hasn't finished yet" });
+      }
+
+      await db.pomodoroSession.update({
+        where: { id: input.id },
+        data: { completedAt: new Date(), completed: true },
+      });
+
+      const nextPhase = session.phase === "WORK" ? "BREAK" : "WORK";
+      return db.pomodoroSession.create({
+        data: {
+          ownerId: ctx.session.userId,
+          phase: nextPhase,
+          startedAt: new Date(),
+          durationSec: nextPhase === "WORK" ? WORK_DURATION_SEC : BREAK_DURATION_SEC,
+        },
+      });
+    }),
+
+  // Stops the active session early (skip). Does not count toward
+  // "completed today" and does not auto-start the next phase — the user
+  // has to hit "Start" again.
+  stop: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const session = await requireOwnSession(input.id, ctx.session.userId);
+      if (session.completedAt) {
+        throw new TRPCError({ code: "CONFLICT", message: "Session already ended" });
+      }
+      return db.pomodoroSession.update({
+        where: { id: input.id },
+        data: { completedAt: new Date(), completed: false },
+      });
+    }),
+});
+
+export type PomodoroRouter = typeof pomodoroRouter;

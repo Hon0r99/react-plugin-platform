@@ -24,6 +24,7 @@ model User {
 
   tasks         Task[]
   habits        Habit[]
+  pomodoroSessions PomodoroSession[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -154,4 +155,35 @@ model HabitCheckin {
 
   @@unique([habitId, date])
   @@index([habitId])
+}
+
+// ---------- Pomodoro (plugin-pomodoro) ----------
+// Strictly private to their owner, same model as Task/Habit — see
+// packages/plugin-pomodoro/README.md.
+//
+// The timer is server-anchored: startedAt + durationSec is the source of
+// truth for when a session ends, so a page refresh mid-session never loses
+// progress — the client just recomputes remaining = plannedEnd - now().
+
+enum PomodoroPhase {
+  WORK
+  BREAK
+}
+
+model PomodoroSession {
+  id          String        @id @default(cuid())
+  phase       PomodoroPhase
+  startedAt   DateTime
+  durationSec Int
+  // Set once the session ends, for whichever reason (see `completed`).
+  completedAt DateTime?
+  // true: ran the full durationSec and was closed out by `complete`.
+  // false: stopped early by the user via `stop`. Only phase=WORK,
+  // completed=true sessions count toward "completed today".
+  completed   Boolean       @default(false)
+
+  ownerId     String
+  owner       User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, completedAt])
 }
