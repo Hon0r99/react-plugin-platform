@@ -15,5 +15,8 @@
     "@types/bcryptjs": "^2.4.6",
     "@repo/typescript-config": "workspace:*",
     "typescript": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
   }
 }

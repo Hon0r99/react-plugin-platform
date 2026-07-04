@@ -4,7 +4,7 @@ import { getSession } from "@/core/auth/getSession";
 
 export default async function Dashboard() {
   const session = await getSession();
-  const granted = (session as any)?.permissions;
+  const granted = session?.permissions;
 
   const widgets = plugins
     .flatMap(p => p.widgets ?? [])

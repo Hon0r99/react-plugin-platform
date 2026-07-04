@@ -27,5 +27,8 @@
     "@repo/typescript-config": "workspace:*",
     "@types/react": "catalog:",
     "typescript": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
   }
 }

@@ -48,7 +48,7 @@ export default function LoginForm() {
               <Input
                 id="email"
                 value={email}
-                onChange={(e: any) => setEmail(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 autoComplete="email"
               />
@@ -59,7 +59,7 @@ export default function LoginForm() {
               <Input
                 id="password"
                 value={password}
-                onChange={(e: any) => setPassword(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
                 type="password"
                 autoComplete="current-password"
               />

@@ -31,5 +31,8 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/react": "catalog:",
     "typescript": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
   }
 }

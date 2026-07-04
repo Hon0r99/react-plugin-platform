@@ -6,9 +6,13 @@
   "types": "src/index.ts",
   "devDependencies": {
     "@types/react": "catalog:",
-    "@repo/typescript-config": "workspace:*"
+    "@repo/typescript-config": "workspace:*",
+    "typescript": "catalog:"
   },
   "dependencies": {
     "react": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
   }
 }

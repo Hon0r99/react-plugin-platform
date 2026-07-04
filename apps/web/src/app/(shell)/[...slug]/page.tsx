@@ -18,7 +18,7 @@ export default async function PluginPage({
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const allowed = hasPermissions((session as any).permissions, route.requiredPermissions);
+  const allowed = hasPermissions(session.permissions, route.requiredPermissions);
   if (!allowed) return <Forbidden />;
 
   const Page = route.component;
