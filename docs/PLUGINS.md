@@ -100,7 +100,7 @@ with a `Module not found` error for `net`/`tls`/etc.
 
 | Field                    | Type              | Required | Notes                                                    |
 |---------------------------|-------------------|----------|-----------------------------------------------------------|
-| `id`                       | `string`           | yes      | Unique. Also used as the key under which a server router (if any) is mounted in `appRouter`. |
+| `id`                       | `string`           | yes      | Unique. By convention also the URL segment of the plugin's own tRPC endpoint (`/api/trpc/<id>`), if it has a server router — there is no merged `appRouter` (see ADR-002). |
 | `name`                     | `string`           | yes      | Display name (not currently rendered anywhere, informational). |
 | `version`                  | `string`           | yes      | Informational only, not enforced/compared anywhere yet.  |
 | `nav`                      | `NavItem[]`        | yes      | `{ label, href, order? }`. Rendered in the sidebar, filtered by permissions. |

@@ -1,0 +1,278 @@
+# Roadmap: plugin ideas & known problems
+
+This document collects (a) candidate plugins to build next and (b) every
+known problem in the project as of 2026-07-04. Each plugin idea is chosen to
+exercise a **pattern the existing plugins don't cover yet** — the platform's
+value is proven by the variety of plugin shapes it can host, not by the
+number of CRUD screens.
+
+Existing plugins and the patterns they already demonstrate:
+
+| Plugin        | Pattern it proves                                              |
+|---------------|----------------------------------------------------------------|
+| `hello`       | Minimal manifest: nav + route, no server                       |
+| `admin-lite`  | Permission-gated CRUD over shared (platform) data              |
+| `profile`     | `protectedProcedure` self-service on a single "me" resource    |
+| `tasks`       | Private per-user record list + dashboard widget                |
+| `habits`      | One-to-many child entity + server-computed aggregates          |
+| `pomodoro`    | Server-anchored live state (no forms), server-verified timing  |
+
+---
+
+## Part 1 — Plugin ideas
+
+Ordered roughly by (new pattern value ÷ effort). Each entry says what the
+plugin is, which **new** pattern it adds, and a sketch of its data model and
+permission story.
+
+### 1. `plugin-announcements` — admin-posted announcements, visible to everyone
+
+The first plugin with **shared, non-private data and an asymmetric
+permission model**: everyone authenticated can *read*, only holders of
+`announcements.manage` can *write*. Every existing plugin is either fully
+permission-gated (`admin-lite`) or fully private (`tasks`/`habits`/…) —
+nothing yet demonstrates "gated writes, open reads" in one router.
+
+- **Model**: `Announcement { id, title, body, publishedAt, authorId }`.
+- **Router**: `list` → `protectedProcedure`; `create/update/delete` →
+  `withPermission("announcements.manage")`.
+- **Widget**: "latest announcement" card on the dashboard — the first widget
+  backed by shared data.
+- **Effort**: small — same shape as `tasks` minus per-user scoping.
+
+### 2. `plugin-polls` — polls with one vote per user
+
+Shared data **written by many users under a uniqueness constraint** — a
+pattern no plugin covers: concurrent writes, `@@unique([pollId, userId])`,
+returning aggregated results while hiding individual votes.
+
+- **Model**: `Poll { id, question, closesAt, createdById }`,
+  `PollOption { id, pollId, label }`,
+  `PollVote { pollId, optionId, userId, @@unique([pollId, userId]) }`.
+- **Router**: `vote` handles the unique-violation race (catch → `CONFLICT`);
+  `results` returns counts only (`groupBy`), never who voted for what.
+- **Permissions**: create/close gated by `polls.manage`; voting open to any
+  authenticated user.
+- **Bonus**: a natural place to try **optimistic updates** with
+  `@tanstack/react-query` (`onMutate`/rollback), which no plugin does yet.
+
+### 3. `plugin-bookmarks` — link saver with tags
+
+The first **many-to-many** relation (`Bookmark` ⇄ `Tag`) and the first
+**filtered list query** (by tag, by text). `habits` proved one-to-many;
+this proves the next relational shape plus a query-param-driven UI.
+
+- **Model**: `Bookmark { id, url, title, note?, ownerId }`,
+  `Tag { id, name, ownerId, @@unique([ownerId, name]) }`,
+  join table `BookmarkTag`.
+- **Router**: `list({ tag?, search? })`, `create` with tag upsert-by-name,
+  `NOT_FOUND` for foreign records (same convention as `tasks`).
+- **Effort**: small-medium; entirely within already-proven infrastructure.
+
+### 4. `plugin-quotes` (or weather) — data from an external API, no database
+
+The first **server router with no Prisma dependency at all**: the router
+calls an external HTTP API server-side and caches the result. Proves that
+"server logic" in this architecture isn't synonymous with "database", and
+exercises response caching (in-memory TTL or `unstable_cache`).
+
+- **Router**: `today` → `protectedProcedure` fetching from a public quotes
+  API (or Open-Meteo), cached ~1h so a dashboard full of users doesn't
+  hammer the upstream.
+- **Why it matters**: also documents where API keys for plugins should live
+  (host env → plugin router reads `process.env`), which is currently an
+  unanswered question.
+- **Effort**: tiny. Good "second plugin ever" tutorial candidate.
+
+### 5. `plugin-expenses` — personal expense tracker with monthly aggregates
+
+Private per-user data like `tasks`, but the interesting output is
+**server-side aggregation over time buckets** (`groupBy` month/category,
+sums) and the first **chart-shaped dashboard widget** instead of a count.
+
+- **Model**: `Expense { id, amountCents Int, currency, category, spentAt,
+  ownerId }` — amounts as integer cents (a pattern worth demonstrating
+  correctly).
+- **Router**: `summary({ months })` → per-month, per-category totals
+  computed in Postgres, not in the client.
+- **Effort**: medium (the widget/chart is most of it).
+
+### 6. `plugin-feedback` — users submit feedback, admins triage it
+
+A **two-sided workflow** across one table: a user sees and edits only their
+own submissions (owner-scoped, like `tasks`), while `feedback.triage`
+holders see *all* submissions and can change status
+(`OPEN → PLANNED → DONE / REJECTED`). First plugin where the same router
+serves two different audiences with different visibility over the same rows.
+
+- **Model**: `Feedback { id, title, body, status, ownerId, createdAt }`.
+- **Router**: `mine` (protected, owner-scoped) vs `all`/`setStatus`
+  (permission-gated). The interesting part is being deliberate about which
+  fields each side sees.
+- **Effort**: small-medium.
+
+### 7. `plugin-audit-log` — who did what, when (admin-only viewer)
+
+A **cross-cutting platform concern**, not just another leaf feature: add an
+opt-in `auditedProcedure`/middleware to `@repo/trpc` that records
+`{ actorId, procedurePath, at, meta }`, adopt it in `admin-lite`'s
+mutations, and ship a permission-gated viewer page. Proves the shared
+`@repo/trpc` package can grow platform services that plugins opt into.
+
+- **Model**: `AuditEntry { id, actorId, action, targetType?, targetId?,
+  createdAt }` (+ index on `createdAt`).
+- **Permissions**: `audit.read` for the viewer; writing happens implicitly
+  via the middleware.
+- **Effort**: medium; touches `@repo/trpc`, `@repo/db`, one new plugin, and
+  `admin-lite` adoption. Do after P5 (JWT staleness) if you want the log to
+  be truthful about *current* permissions.
+
+### 8. `plugin-notes` — markdown notes with search
+
+Private notes with **full-text search** — the first search box in the
+platform (debounced query → Postgres `ILIKE` first, later `tsvector`), and
+a natural markdown-rendering exercise for `@repo/ui`.
+
+- **Model**: `Note { id, title, body, ownerId, updatedAt }`.
+- **Router**: `search({ q })` owner-scoped; `list` recent-first.
+- **Effort**: small for ILIKE; the `tsvector` + GIN-index upgrade is a good
+  ADR-sized follow-up.
+
+### 9. `plugin-journal` — daily journal with a per-entry page (`/journal/2026-07-04`)
+
+Deliberately chosen to **force the platform to support dynamic route
+segments**, which it currently can't (see P9): `resolveRoute` only does
+exact string matching, so `/journal/:date` is impossible today. Build this
+plugin *together with* the contract extension (`path: "/journal/:date"` +
+params passed to the component) — a plugin that grows the platform.
+
+- **Effort**: medium; most of the work is in `plugin-contract` +
+  `resolve.ts` + `[...slug]/page.tsx`, and that's the point.
+
+### 10. `plugin-kanban` — drag-and-drop board columns
+
+UI-heavy: **client-side reordering with persisted positions** (fractional
+`position` keys or integer re-packing) and optimistic drag-and-drop. Could
+extend `plugin-tasks` instead of being new — but a separate plugin keeps
+`tasks` a clean minimal reference implementation.
+
+- **Effort**: large (dnd accessibility, position semantics). Do late.
+
+### Suggested order
+
+1–4 first (each is small and proves a genuinely new pattern), then 6 → 5 →
+8 → 7, with 9 whenever you're ready to extend the routing contract, and 10
+last.
+
+---
+
+## Part 2 — Known problems
+
+Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
+⚪ cosmetic/debt.
+
+### Tooling & process
+
+- **P1 ✅ fixed.** ~~`pnpm typecheck` and `pnpm test` are silent no-ops~~ —
+  every package now has `"typecheck": "tsc --noEmit"` (13 packages checked;
+  `typescript-config` has no TS sources). Along the way this surfaced that
+  `packages/trpc/tsconfig.json` was an **empty file** and `packages/auth`
+  had no tsconfig at all — both fixed. `pnpm test` still executes 0 tasks
+  because there are no tests (that's P2, still open).
+- **P2 🔴 Zero automated tests.** Prime first targets, all pure functions or
+  isolated logic: `packages/plugin-habits/src/streaks.ts` (streak math over
+  date keys), `packages/core-rbac/src/hasPermissions.ts`, the per-user
+  scoping / `NOT_FOUND`-not-`FORBIDDEN` convention in `plugin-tasks` /
+  `plugin-habits` / `plugin-pomodoro` routers, and the pomodoro
+  `complete`-deadline check.
+- **P3 ✅ fixed.** ~~No CI~~ — `.github/workflows/ci.yml` now runs
+  `pnpm install --frozen-lockfile` → `prisma generate` → `pnpm typecheck` →
+  `pnpm lint` → `pnpm --filter web build` (the build step is what catches
+  client/server bundling mistakes) on every push to `main` and every PR.
+- **P4 🟢 mostly fixed.** ~~No `engines` / `.nvmrc`~~ — root `package.json`
+  now declares `"engines": { "node": ">=20" }` and `.nvmrc` pins Node 24
+  (CI uses it via `node-version-file`). Still open: scaffold boilerplate in
+  root `package.json` (`"main": "index.js"`, empty description, `ISC`
+  license).
+- **P5b ⚪ `lint` only exists in `apps/web`.** `turbo run lint` skips all 13
+  packages; plugin code is never linted.
+
+### Auth & security
+
+- **P5 🔴 Permissions are frozen into the JWT at sign-in.** `authorize()`
+  bakes roles/permissions into the token; nothing refreshes them. Revoking
+  a permission or role via the admin-lite panel has **no effect on active
+  sessions** until the user logs out — an admin cannot actually lock anyone
+  out. Fix options: re-read permissions from the DB in the `jwt` callback
+  (per-request or TTL'd), or short token lifetime + refresh.
+- **P6 🟡 No rate limiting or lockout on the credentials login** — the
+  `/api/auth` callback will happily take unlimited password guesses.
+- **P7 ⚪ Inconsistent bcrypt cost**: seed hashes with cost 10
+  (`packages/db/prisma/seed.ts`), admin-lite `users.create` with cost 12.
+  Pick one constant, export it from `@repo/auth`.
+- **P8 ⚪ `PrismaAdapter` is configured but effectively dead** — with the
+  JWT strategy and a single Credentials provider, the adapter's
+  `Session`/`Account`/`VerificationToken` tables are never written. Either
+  drop it (and the models) or document that it's staged for future OAuth.
+
+### Host & architecture
+
+- **P9 🟡 Routes are exact-match only.** `resolveRoute()`
+  (`apps/web/src/core/plugins/resolve.ts`) compares `path === pathname` —
+  no dynamic segments, so no plugin can have a detail page
+  (`/tasks/abc123`). The contract (`PluginRoute`) has no params story
+  either. See plugin idea #9 for a forcing function.
+- **P10 🟡 One crashing dashboard widget takes down the whole `/` page.**
+  `(shell)/page.tsx` renders `plugins[].widgets` with no error boundary; a
+  plugin bug becomes a host-wide 500. Wrap each widget in an error boundary
+  (client component) — same argument applies to plugin route components.
+- **P11 🟡 Per-plugin API route files can silently drift.** Registering a
+  plugin in `registry.ts` but forgetting
+  `apps/web/src/app/api/trpc/<id>/[...trpc]/route.ts` (or mistyping the URL
+  segment) produces no build error — only runtime 404s. A tiny script (or
+  test) that diffs registry ids against `app/api/trpc/*` directories would
+  catch it; ADR-002 accepts the boilerplate, not the silence.
+- **P12 ✅ fixed.** ~~`(session as any).permissions` casts~~ in
+  `(shell)/page.tsx` and `[...slug]/page.tsx` removed — the
+  `next-auth.d.ts` augmentation types `session.permissions` directly (they
+  were also `eslint` errors once lint ran in CI). Two `(e: any)` handlers in
+  `LoginForm.tsx` were fixed at the same time.
+- **P13 ⚪ `SidebarNav` uses `<a>` instead of `next/link`** — every nav
+  click is a full page reload, discarding all client state (including a
+  running pomodoro's in-memory tick). The shell also mixes inline `style`
+  attributes with Tailwind (`(shell)/layout.tsx`, `SidebarNav.tsx`).
+- **P14 🟡 Permission keys are not synced to the DB** — documented as the
+  top footgun (README, PLUGINS.md step 5), but still manual. A
+  `sync-permissions` script that reads every manifest's `permissions` array
+  and upserts `Permission` rows would eliminate the "locked out of my new
+  plugin" class of bug entirely (role *assignment* stays manual, which is
+  correct).
+- **P15 ⚪ Every plugin page and widget creates its own `QueryClient`.** By
+  design (ADR-002) each plugin owns its provider, but on the dashboard this
+  means N parallel QueryClients, and a plugin's widget and page don't share
+  a cache. Fine at current scale; revisit if widgets multiply.
+
+### Domain logic
+
+- **P16 🟡 Day boundaries are timezone-naïve and mutually inconsistent.**
+  Pomodoro's "completed today" counts from **UTC** midnight
+  (`startOfUTCDay`, `packages/plugin-pomodoro/src/router.ts`), while
+  habits' "can't check in for the future" uses the **server's local** day
+  (`todayKey()` in `packages/plugin-habits/src/streaks.ts`). A user in
+  UTC+5 gets wrong "today" from both, and differently from each. Fix: pass
+  the client's IANA timezone (or date key) into the procedures, or
+  standardize on one documented convention.
+- **P17 ⚪ No pagination anywhere.** `users.list`, tasks, habits, checkins
+  (12-week grid loads all checkins ever) — all unbounded `findMany`. Fine
+  for a pet project; becomes the first perf cliff with real data.
+
+### Documentation (fixed in this pass)
+
+- ~~README seed-accounts table claimed the accounts can only access
+  `/hello` / `/admin`, ignoring the four newer any-authenticated-user
+  plugins~~ — fixed.
+- ~~`docs/PLUGINS.md` field reference still said a plugin's `id` is "the key
+  under which a server router is mounted in `appRouter`" — the merged
+  `appRouter` was removed by ADR-002~~ — fixed.
+- ~~README presented `pnpm typecheck` as a verification step without noting
+  it currently runs 0 tasks~~ — a warning box now points at P1.

@@ -17,6 +17,9 @@ permissions, and (optionally) a server API.
 - [Common scripts](#common-scripts)
 - [Rules to avoid breaking the build](#rules-to-avoid-breaking-the-build)
 
+See also **[ROADMAP.md](ROADMAP.md)** — candidate plugins to build next and
+a categorized list of the project's known problems.
+
 ## Stack
 
 - **pnpm workspaces + Turborepo** — monorepo tooling
@@ -118,10 +121,14 @@ pnpm --filter @repo/db prisma db seed
 
 Seeding creates two accounts (see [`packages/db/README.md`](packages/db/README.md)):
 
-| Email                 | Password | Role   | Can access        |
-|------------------------|----------|--------|--------------------|
-| `admin@example.com`   | `admin`  | admin  | `/hello`, `/admin` |
-| `viewer@example.com`  | `viewer` | viewer | `/hello`           |
+| Email                 | Password | Role   | Permission-gated pages |
+|------------------------|----------|--------|-------------------------|
+| `admin@example.com`   | `admin`  | admin  | `/hello`, `/admin`      |
+| `viewer@example.com`  | `viewer` | viewer | `/hello`                |
+
+In addition, `/` (dashboard), `/tasks`, `/habits`, `/pomodoro` and `/profile`
+are available to **any** authenticated user — those plugins gate nothing by
+permission; their data is strictly private per user instead.
 
 ### 6. Run the dev server
 
@@ -141,6 +148,12 @@ catch (see [Rules to avoid breaking the build](#rules-to-avoid-breaking-the-buil
 pnpm typecheck
 pnpm --filter web build
 ```
+
+> **Known gap:** `pnpm test` currently executes **0 tasks** — no package has
+> tests yet (see [ROADMAP.md](ROADMAP.md), problem P2), so a passing `test`
+> run proves nothing. `pnpm typecheck` and `pnpm lint` are real, and CI
+> (`.github/workflows/ci.yml`) runs typecheck + lint + the web build on every
+> push/PR.
 
 ## Architecture
 
