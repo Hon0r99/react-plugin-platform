@@ -4,6 +4,7 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { prisma } from "@repo/db";
 import { compare } from "bcryptjs";
 import type { SessionUser } from "./types";
+import { isLockedOut, recordFailure, recordSuccess } from "./rateLimit";
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -21,6 +22,15 @@ export const authOptions: NextAuthOptions = {
         const { email, password } = credentials ?? {};
         if (!email || !password) return null;
 
+        // Keyed by email, not IP: this stops unlimited guesses against one
+        // account (credential stuffing / brute force on a known email),
+        // which is the attack ROADMAP.md P6 called out. It does not rate
+        // limit an attacker spraying many different emails.
+        const rateLimitKey = email.trim().toLowerCase();
+        if (isLockedOut(rateLimitKey)) {
+          throw new Error("TooManyAttempts");
+        }
+
         const user = await prisma.user.findUnique({
           where: { email },
           include: {
@@ -36,8 +46,11 @@ export const authOptions: NextAuthOptions = {
           },
         });
 
-        if (!user?.passwordHash) return null;
-        if (!await compare(password, user.passwordHash)) return null;
+        if (!user?.passwordHash || !(await compare(password, user.passwordHash))) {
+          recordFailure(rateLimitKey);
+          return null;
+        }
+        recordSuccess(rateLimitKey);
 
         const roles = user.roles.map(ur => ur.role.name);
         const permissions = user.roles.flatMap(ur =>

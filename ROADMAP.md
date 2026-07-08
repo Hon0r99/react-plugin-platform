@@ -208,8 +208,21 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   sessions** until the user logs out — an admin cannot actually lock anyone
   out. Fix options: re-read permissions from the DB in the `jwt` callback
   (per-request or TTL'd), or short token lifetime + refresh.
-- **P6 🟡 No rate limiting or lockout on the credentials login** — the
-  `/api/auth` callback will happily take unlimited password guesses.
+- **P6 🟢 mostly fixed.** ~~No rate limiting or lockout on the credentials
+  login~~ — `packages/auth/src/rateLimit.ts` locks an email out for 1
+  minute after 5 consecutive failed attempts (in-memory, keyed by
+  lowercased email); `authorize()` throws a distinct `TooManyAttempts`
+  error the caller maps to a proper message in `LoginForm.tsx`. Verified
+  live: 5 wrong-password attempts fail normally, the 6th is blocked, and
+  the *correct* password is also rejected while locked (real lockout, not
+  just "still guessing wrong"); an unrelated account logs in normally
+  throughout. The expiry/reset math is covered by
+  `packages/auth/src/rateLimit.test.ts` with fake timers. Known
+  limitation, called out in the code: in-memory means it resets on
+  restart and doesn't share state across instances — fine for this
+  single-instance app, not for a real multi-instance deployment. Also
+  keyed by email only, not IP, so it doesn't slow down an attacker
+  spraying many different emails.
 - **P7 🟢 fixed.** ~~Inconsistent bcrypt cost~~ — `BCRYPT_COST` now lives
   in `packages/db/src/password.ts` (re-exported from `@repo/db`) and is
   used by every `hash()` call site: `seed.ts` (was 10), admin-lite's

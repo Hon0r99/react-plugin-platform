@@ -12,6 +12,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 function getErrorMessage(code: string | null) {
   if (!code) return null;
   if (code === "CredentialsSignin") return "Неверный email или пароль.";
+  if (code === "TooManyAttempts") {
+    return "Слишком много неудачных попыток. Попробуй снова через минуту.";
+  }
   return "Не удалось войти. Попробуй ещё раз.";
 }
 
