@@ -1,5 +1,5 @@
 import { router, withPermission } from "@repo/trpc";
-import { db } from "@repo/db";
+import { db, BCRYPT_COST } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { hash } from "bcryptjs";
@@ -61,7 +61,7 @@ const usersRouter = router({
       const existing = await db.user.findUnique({ where: { email: input.email } });
       if (existing) throw new TRPCError({ code: "CONFLICT", message: "Email already in use" });
 
-      const passwordHash = await hash(input.password, 12);
+      const passwordHash = await hash(input.password, BCRYPT_COST);
       return db.user.create({
         data: {
           name: input.name,
@@ -99,7 +99,7 @@ const usersRouter = router({
   resetPassword: withPermission("admin.users.manage")
     .input(z.object({ userId: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ input }) => {
-      const passwordHash = await hash(input.newPassword, 12);
+      const passwordHash = await hash(input.newPassword, BCRYPT_COST);
       await db.user.update({
         where: { id: input.userId },
         data: { passwordHash },

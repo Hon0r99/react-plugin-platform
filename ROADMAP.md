@@ -210,9 +210,15 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   (per-request or TTL'd), or short token lifetime + refresh.
 - **P6 🟡 No rate limiting or lockout on the credentials login** — the
   `/api/auth` callback will happily take unlimited password guesses.
-- **P7 ⚪ Inconsistent bcrypt cost**: seed hashes with cost 10
-  (`packages/db/prisma/seed.ts`), admin-lite `users.create` with cost 12.
-  Pick one constant, export it from `@repo/auth`.
+- **P7 🟢 fixed.** ~~Inconsistent bcrypt cost~~ — `BCRYPT_COST` now lives
+  in `packages/db/src/password.ts` (re-exported from `@repo/db`) and is
+  used by every `hash()` call site: `seed.ts` (was 10), admin-lite's
+  `users.create`/`resetPassword`, and profile's `changePassword` (all
+  were already 12, now share the constant instead of a repeated magic
+  number). Lives in `@repo/db` rather than `@repo/auth` as originally
+  suggested here — `@repo/auth` depends on `@repo/db`, and `seed.ts` is
+  part of `@repo/db`, so putting it in `@repo/auth` would have made
+  `packages/db` depend on its own dependent.
 - **P8 ⚪ `PrismaAdapter` is configured but effectively dead** — with the
   JWT strategy and a single Credentials provider, the adapter's
   `Session`/`Account`/`VerificationToken` tables are never written. Either

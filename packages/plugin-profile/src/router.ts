@@ -1,5 +1,5 @@
 import { router, protectedProcedure } from "@repo/trpc";
-import { db } from "@repo/db";
+import { db, BCRYPT_COST } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { compare, hash } from "bcryptjs";
@@ -53,7 +53,7 @@ export const profileRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Current password is incorrect" });
       }
 
-      const passwordHash = await hash(input.newPassword, 12);
+      const passwordHash = await hash(input.newPassword, BCRYPT_COST);
       await db.user.update({
         where: { id: ctx.session.userId },
         data: { passwordHash },

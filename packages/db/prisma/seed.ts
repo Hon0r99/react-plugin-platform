@@ -1,4 +1,5 @@
 import { prisma } from "../src/client";
+import { BCRYPT_COST } from "../src/password";
 import { hash } from "bcryptjs";
 
 async function main() {
@@ -85,7 +86,7 @@ async function main() {
     create: {
       email: adminEmail,
       name: "Admin",
-      passwordHash: await hash("admin", 10),
+      passwordHash: await hash("admin", BCRYPT_COST),
     },
   });
 
@@ -95,7 +96,7 @@ async function main() {
     create: {
       email: viewerEmail,
       name: "Viewer",
-      passwordHash: await hash("viewer", 10),
+      passwordHash: await hash("viewer", BCRYPT_COST),
     },
   });
 
