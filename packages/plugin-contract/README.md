@@ -38,11 +38,17 @@ export const manifest: PluginManifest = {
 
 **`PluginRoute`** — defines a route exposed by the plugin:
 
-| Field                 | Type            | Description                              |
-|-----------------------|-----------------|------------------------------------------|
-| `path`                | `/${string}`    | Route path                               |
-| `component`           | `ComponentType` | React component to render                |
-| `requiredPermissions` | `Permission[]`  | Permissions required to access the route |
+| Field                 | Type                             | Description                              |
+|-----------------------|-----------------------------------|-------------------------------------------|
+| `path`                | `/${string}`                     | Literal (`/tasks`) or `:segment`-bearing (`/journal/:date`) path |
+| `component`           | `ComponentType<{ params: RouteParams }>` | React component to render                |
+| `requiredPermissions` | `Permission[]`                   | Permissions required to access the route |
+
+A `:segment` token matches exactly one pathname segment (no wildcards, no
+optional segments) and its value is passed to `component` via `params`
+(`RouteParams = Record<string, string>`) — `{}` for a route with no
+`:segment` tokens. See `@repo/plugin-journal`'s `/journal/:date` route for
+a reference implementation.
 
 **`NavItem`** — defines a navigation entry:
 

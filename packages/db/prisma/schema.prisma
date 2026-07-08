@@ -26,6 +26,7 @@ model User {
   habits        Habit[]
   pomodoroSessions PomodoroSession[]
   announcements Announcement[]
+  journalEntries JournalEntry[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -207,4 +208,29 @@ model Announcement {
   updatedAt   DateTime  @updatedAt
 
   @@index([publishedAt])
+}
+
+// ---------- Journal (plugin-journal) ----------
+// Strictly private to their owner, same visibility model as Task/Habit.
+// The first plugin with a per-entry detail page (/journal/:date) — proves
+// the platform supports dynamic route segments (ROADMAP.md P9).
+//
+// `date` is a plain "YYYY-MM-DD" string, not a DateTime: the client always
+// supplies the exact date key (matching the URL segment 1:1), so there's
+// no server-side "what day is it" computation to get wrong — sidesteps
+// the timezone inconsistency described in P16 rather than adding to it.
+
+model JournalEntry {
+  id        String   @id @default(cuid())
+  date      String
+  body      String
+
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ownerId, date])
+  @@index([ownerId])
 }

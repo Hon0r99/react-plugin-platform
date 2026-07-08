@@ -3,6 +3,7 @@ import { hasPermissions } from "@repo/core-rbac";
 import { resolveRoute } from "@/core/plugins/resolve";
 import { Forbidden } from "@/core/rbac/Forbidden";
 import { getSession } from "@/core/auth/getSession";
+import { PluginRouteErrorBoundary } from "@/core/shell/PluginRouteErrorBoundary";
 
 export default async function PluginPage({
                                            params,
@@ -12,8 +13,9 @@ export default async function PluginPage({
   const { slug } = await params;
   const pathname = "/" + (slug?.join("/") ?? "");
 
-  const route = resolveRoute(pathname);
-  if (!route) return notFound();
+  const resolved = resolveRoute(pathname);
+  if (!resolved) return notFound();
+  const { route, params: routeParams } = resolved;
 
   const session = await getSession();
   if (!session) redirect("/login");
@@ -22,5 +24,9 @@ export default async function PluginPage({
   if (!allowed) return <Forbidden />;
 
   const Page = route.component;
-  return <Page />;
+  return (
+    <PluginRouteErrorBoundary routePath={route.path}>
+      <Page params={routeParams} />
+    </PluginRouteErrorBoundary>
+  );
 }

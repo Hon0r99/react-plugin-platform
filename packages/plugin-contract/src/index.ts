@@ -8,9 +8,23 @@ export type NavItem = {
   order?: number;
 };
 
+/**
+ * Params extracted from a route's `:segment` tokens, e.g. a route
+ * `path: "/journal/:date"` matched against `/journal/2026-07-04` yields
+ * `{ date: "2026-07-04" }`. Always present as a prop (possibly `{}` for a
+ * route with no `:segment` tokens) so a component can destructure it
+ * without an `undefined` check.
+ */
+export type RouteParams = Record<string, string>;
+
 export type PluginRoute = {
+  /**
+   * A literal path (`/tasks`) or a path with `:segment` tokens
+   * (`/journal/:date`) matched one-for-one against pathname segments — no
+   * wildcards, no optional segments, no regex.
+   */
   path: `/${string}`;
-  component: ComponentType;
+  component: ComponentType<{ params: RouteParams }>;
   requiredPermissions?: Permission[];
 };
 

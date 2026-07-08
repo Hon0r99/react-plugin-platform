@@ -1,0 +1,36 @@
+{
+  "name": "@repo/plugin-journal",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/manifest.ts",
+  "types": "src/manifest.ts",
+  "exports": {
+    ".": "./src/manifest.ts",
+    "./router": "./src/router.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@repo/plugin-contract": "workspace:*",
+    "@repo/ui": "workspace:*",
+    "@repo/trpc": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@trpc/server": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/react-query": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "superjson": "^2.2.6",
+    "zod": "catalog:",
+    "react": "catalog:",
+    "next": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

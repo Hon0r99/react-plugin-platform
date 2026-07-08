@@ -13,8 +13,8 @@ export function SidebarNav() {
   const nav = plugins
     .flatMap(p => p.nav)
     .filter(item => {
-      const route = resolveRoute(item.href);
-      return hasPermissions(granted, route?.requiredPermissions);
+      const resolved = resolveRoute(item.href);
+      return hasPermissions(granted, resolved?.route.requiredPermissions);
     })
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 

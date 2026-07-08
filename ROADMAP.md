@@ -137,16 +137,22 @@ a natural markdown-rendering exercise for `@repo/ui`.
 - **Effort**: small for ILIKE; the `tsvector` + GIN-index upgrade is a good
   ADR-sized follow-up.
 
-### 9. `plugin-journal` — daily journal with a per-entry page (`/journal/2026-07-04`)
+### 9. ✅ done. `plugin-journal` — daily journal with a per-entry page (`/journal/2026-07-04`)
 
-Deliberately chosen to **force the platform to support dynamic route
-segments**, which it currently can't (see P9): `resolveRoute` only does
-exact string matching, so `/journal/:date` is impossible today. Build this
-plugin *together with* the contract extension (`path: "/journal/:date"` +
-params passed to the component) — a plugin that grows the platform.
-
-- **Effort**: medium; most of the work is in `plugin-contract` +
-  `resolve.ts` + `[...slug]/page.tsx`, and that's the point.
+Shipped together with the P9 routing-contract extension it was chosen to
+force: `PluginRoute.path` can now contain `:segment` tokens, `resolveRoute`
+matches them and returns extracted `params`, and `plugin-journal` is the
+first (and so far only) plugin route to use one — `{ path:
+"/journal/:date", component: JournalEntryPage }`. Model:
+`JournalEntry { id, date (a "YYYY-MM-DD" string, not DateTime — see P16),
+body, ownerId }`, `@@unique([ownerId, date])`. Router: `list` / `byDate`
+(returns `null`, not `NOT_FOUND`, for a dateless day — that's the normal
+case) / `save` (upsert) / `delete` (`deleteMany`, silent no-op if already
+gone), all plain `protectedProcedure` — private per-user data like `tasks`,
+no permission gate. A `JournalTodayWidget` dashboard card previews today's
+entry. Covered by `packages/plugin-journal/src/router.test.ts` (ownership
+scoping, malformed-date rejection, null-not-error for a missing entry,
+delete idempotency).
 
 ### 10. `plugin-kanban` — drag-and-drop board columns
 
@@ -244,19 +250,30 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
 
 ### Host & architecture
 
-- **P9 🟡 Routes are exact-match only.** `resolveRoute()`
-  (`apps/web/src/core/plugins/resolve.ts`) compares `path === pathname` —
-  no dynamic segments, so no plugin can have a detail page
-  (`/tasks/abc123`). The contract (`PluginRoute`) has no params story
-  either. See plugin idea #9 for a forcing function.
+- **P9 🟢 fixed.** ~~Routes are exact-match only~~ — `resolveRoute()`
+  (`apps/web/src/core/plugins/resolve.ts`) now matches `path` against
+  `pathname` segment-by-segment, treating a `:segment` token as a wildcard
+  for exactly one path segment and returning the extracted params alongside
+  the matched route. `PluginRoute.component` (`@repo/plugin-contract`) now
+  takes a required `params: RouteParams` prop (`Record<string, string>`,
+  `{}` for routes with no `:segment` tokens); both call sites
+  (`[...slug]/page.tsx`, `SidebarNav.tsx`) updated for the new
+  `{ route, params }` return shape. Built together with `plugin-journal`
+  (see plugin idea #9) as the forcing function, per the original plan. Also
+  closed the other half of P10's "still open" note along the way: route
+  pages are now wrapped in `PluginRouteErrorBoundary`
+  (`apps/web/src/core/shell/PluginRouteErrorBoundary.tsx`, same pattern as
+  `WidgetErrorBoundary`), so a crashing route page no longer takes down the
+  whole request.
 - **P10 🟢 mostly fixed.** ~~One crashing dashboard widget takes down the
   whole `/` page~~ — `(shell)/page.tsx` now wraps each `plugins[].widgets`
   entry in `WidgetErrorBoundary` (a class component; error boundaries have
   no hook equivalent), so a crashing widget renders a small fallback card
   instead of a host-wide 500. Verified by throwing inside a widget and
-  confirming the rest of the dashboard kept rendering. Still open: the same
-  argument applies to plugin route components (`[...slug]/page.tsx`), which
-  aren't wrapped yet.
+  confirming the rest of the dashboard kept rendering. ~~Still open: the
+  same argument applies to plugin route components~~ — also fixed, as part
+  of P9's work: `[...slug]/page.tsx` now wraps `<Page />` in
+  `PluginRouteErrorBoundary`.
 - **P11 🟢 mostly fixed.** ~~Per-plugin API route files can silently
   drift~~ — `pnpm --filter web run check-api-routes`
   (`apps/web/scripts/check-api-routes.mjs`, now also a CI step) diffs
