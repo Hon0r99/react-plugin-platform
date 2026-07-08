@@ -25,6 +25,7 @@ model User {
   tasks         Task[]
   habits        Habit[]
   pomodoroSessions PomodoroSession[]
+  announcements Announcement[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -186,4 +187,24 @@ model PomodoroSession {
   owner       User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, completedAt])
+}
+
+// ---------- Announcements (plugin-announcements) ----------
+// The first shared (non-private), asymmetric-permission model: every
+// authenticated user can read, only `announcements.manage` holders can
+// write. See packages/plugin-announcements/src/router.ts.
+
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  publishedAt DateTime  @default(now())
+
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([publishedAt])
 }

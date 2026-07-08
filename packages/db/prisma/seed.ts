@@ -32,6 +32,12 @@ async function main() {
     create: { key: "admin.permissions.manage", description: "Create/edit/delete permissions" },
   });
 
+  const pAnnouncementsManage = await prisma.permission.upsert({
+    where: { key: "announcements.manage" },
+    update: {},
+    create: { key: "announcements.manage", description: "Post, edit, and delete announcements" },
+  });
+
   const viewerRole = await prisma.role.upsert({
     where: { name: "viewer" },
     update: {},
@@ -56,7 +62,13 @@ async function main() {
     create: { roleId: adminRole.id, permissionId: pHelloRead.id },
   });
 
-  for (const permission of [pAdminAccess, pUsersManage, pRolesManage, pPermissionsManage]) {
+  for (const permission of [
+    pAdminAccess,
+    pUsersManage,
+    pRolesManage,
+    pPermissionsManage,
+    pAnnouncementsManage,
+  ]) {
     await prisma.rolePermission.upsert({
       where: { roleId_permissionId: { roleId: adminRole.id, permissionId: permission.id } },
       update: {},

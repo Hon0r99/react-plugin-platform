@@ -5,10 +5,12 @@ import { profilePlugin } from "@repo/plugin-profile";
 import { tasksPlugin } from "@repo/plugin-tasks";
 import { habitsPlugin } from "@repo/plugin-habits";
 import { pomodoroPlugin } from "@repo/plugin-pomodoro";
+import { announcementsPlugin } from "@repo/plugin-announcements";
 
 export const plugins: PluginManifest[] = [
   adminLitePlugin,
   helloPlugin,
+  announcementsPlugin,
   tasksPlugin,
   habitsPlugin,
   pomodoroPlugin,

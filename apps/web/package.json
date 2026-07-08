@@ -14,6 +14,7 @@
     "@repo/core-rbac": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/plugin-admin-lite": "workspace:*",
+    "@repo/plugin-announcements": "workspace:*",
     "@repo/plugin-contract": "workspace:*",
     "@repo/plugin-habits": "workspace:*",
     "@repo/plugin-hello": "workspace:*",

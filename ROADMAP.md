@@ -16,6 +16,7 @@ Existing plugins and the patterns they already demonstrate:
 | `tasks`       | Private per-user record list + dashboard widget                |
 | `habits`      | One-to-many child entity + server-computed aggregates          |
 | `pomodoro`    | Server-anchored live state (no forms), server-verified timing  |
+| `announcements` | Shared data, asymmetric permissions (open read, gated write) |
 
 ---
 
@@ -25,20 +26,18 @@ Ordered roughly by (new pattern value ÷ effort). Each entry says what the
 plugin is, which **new** pattern it adds, and a sketch of its data model and
 permission story.
 
-### 1. `plugin-announcements` — admin-posted announcements, visible to everyone
+### 1. ✅ done. `plugin-announcements` — admin-posted announcements, visible to everyone
 
 The first plugin with **shared, non-private data and an asymmetric
 permission model**: everyone authenticated can *read*, only holders of
-`announcements.manage` can *write*. Every existing plugin is either fully
-permission-gated (`admin-lite`) or fully private (`tasks`/`habits`/…) —
-nothing yet demonstrates "gated writes, open reads" in one router.
-
-- **Model**: `Announcement { id, title, body, publishedAt, authorId }`.
-- **Router**: `list` → `protectedProcedure`; `create/update/delete` →
-  `withPermission("announcements.manage")`.
-- **Widget**: "latest announcement" card on the dashboard — the first widget
-  backed by shared data.
-- **Effort**: small — same shape as `tasks` minus per-user scoping.
+`announcements.manage` can *write*. Shipped as designed: `Announcement {
+id, title, body, publishedAt, authorId }`; router's `list` is a bare
+`protectedProcedure`, `create/update/delete` are `withPermission
+("announcements.manage")`; the page hides compose/edit/delete client-side
+for non-managers (defense in depth, not the actual gate — the router
+enforces it regardless); a "latest announcement" widget on the dashboard.
+Covered by `packages/plugin-announcements/src/router.test.ts` (read-for-
+anyone, write-forbidden-without-permission, NOT_FOUND on missing id).
 
 ### 2. `plugin-polls` — polls with one vote per user
 
