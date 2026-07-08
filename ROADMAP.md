@@ -243,10 +243,16 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   suggested here — `@repo/auth` depends on `@repo/db`, and `seed.ts` is
   part of `@repo/db`, so putting it in `@repo/auth` would have made
   `packages/db` depend on its own dependent.
-- **P8 ⚪ `PrismaAdapter` is configured but effectively dead** — with the
-  JWT strategy and a single Credentials provider, the adapter's
-  `Session`/`Account`/`VerificationToken` tables are never written. Either
-  drop it (and the models) or document that it's staged for future OAuth.
+- **P8 🟢 fixed.** ~~`PrismaAdapter` is configured but effectively dead~~ —
+  dropped rather than documented-as-staged: removed `adapter:
+  PrismaAdapter(prisma)` from `packages/auth/src/options.ts`, the
+  `@next-auth/prisma-adapter` dependency (`packages/auth`, `apps/web`), and
+  the `Account`/`Session`/`VerificationToken` models + `User.accounts`/
+  `User.sessions` relations from `schema.prisma` (migration
+  `drop_unused_nextauth_adapter_tables`). Verified login and session
+  contents (roles/permissions) unaffected — the JWT strategy never touched
+  these tables to begin with. Add an adapter back if/when an OAuth provider
+  is added; until then it's dead weight, not a staged feature.
 
 ### Host & architecture
 

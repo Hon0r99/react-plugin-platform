@@ -1,14 +1,18 @@
 import { type NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { prisma } from "@repo/db";
 import { compare } from "bcryptjs";
 import type { SessionUser } from "./types";
 import { isLockedOut, recordFailure, recordSuccess } from "./rateLimit";
 import { deriveRolesAndPermissions, loadRolesAndPermissions, rolesInclude } from "./permissions";
 
+// No `adapter` here (see ROADMAP.md P8): with the JWT session strategy and
+// a single Credentials provider, an adapter's Session/Account/
+// VerificationToken tables are never read or written — NextAuth only calls
+// adapter methods for database-session strategy or OAuth account linking,
+// neither of which this app uses. Add one back if/when an OAuth provider
+// is added.
 export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
 
