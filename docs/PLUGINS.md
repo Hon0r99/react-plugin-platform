@@ -105,7 +105,7 @@ with a `Module not found` error for `net`/`tls`/etc.
 | `version`                  | `string`           | yes      | Informational only, not enforced/compared anywhere yet.  |
 | `nav`                      | `NavItem[]`        | yes      | `{ label, href, order? }`. Rendered in the sidebar, filtered by permissions. |
 | `routes`                   | `PluginRoute[]`    | yes      | `{ path, component, requiredPermissions? }`. `component` must be a React component (mark it `"use client"` if it uses hooks/state). |
-| `permissions`              | `Permission[]`     | no       | Documents which permission keys the plugin uses. **Not auto-registered in the DB** — see [Step 5](#step-5--register-the-plugins-permissions). |
+| `permissions`              | `Permission[]`     | no       | Documents which permission keys the plugin uses. Not required for the key to work (`sync-permissions` also scans `requiredPermissions` and `withPermission(...)`) — see [Step 5](#step-5--register-the-plugins-permissions). |
 
 `Permission` is a plain `string` (e.g. `"my-plugin.access"`). There's no
 enum/registry enforcing uniqueness across plugins — pick a namespaced key
@@ -236,20 +236,23 @@ host and plugin need to agree on a string.
 
 ## Step 5 — register the plugin's permissions
 
-Declaring `requiredPermissions` on a route (or listing keys under
-`PluginManifest.permissions`) does not create anything in the database. If
-nobody has the permission, the route/procedure is unreachable. Today,
-permissions and roles are seeded in `packages/db/prisma/seed.ts` — add your
-new permission key there and assign it to whichever role(s) should have it,
-then re-run:
+Declaring `requiredPermissions` on a route/widget, listing keys under
+`PluginManifest.permissions`, or calling `withPermission("key")` in a
+router does not create anything in the database. If nobody has the
+permission, the route/procedure is unreachable. Run:
 
 ```bash
-pnpm --filter @repo/db prisma db seed
+pnpm --filter @repo/db run sync-permissions
 ```
 
-(For an existing environment, you can also create the `Permission` row and
-`RolePermission` link directly, e.g. through `prisma studio` or the
-`admin-lite` plugin's role/permission management endpoints.)
+This scans every `packages/plugin-<name>/src` file for permission keys
+(both `withPermission(...)` calls in routers and
+`requiredPermissions`/`permissions` arrays in manifests) and creates any
+`Permission` row that doesn't exist yet. It only creates the row — nobody
+has it yet, so the route/procedure stays unreachable until you assign the
+permission to a role via the `admin-lite` plugin's Roles tab (or seed it in
+`packages/db/prisma/seed.ts` if it should ship pre-assigned for the seeded
+accounts, then `pnpm --filter @repo/db prisma db seed`).
 
 ## Step 6 — register the plugin with the host
 

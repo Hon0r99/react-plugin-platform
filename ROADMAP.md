@@ -249,12 +249,19 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   reload) between plugin pages. Still open: the shell mixes inline `style`
   attributes with Tailwind (`(shell)/layout.tsx`, `SidebarNav.tsx`) —
   cosmetic, not a behavior bug.
-- **P14 🟡 Permission keys are not synced to the DB** — documented as the
-  top footgun (README, PLUGINS.md step 5), but still manual. A
-  `sync-permissions` script that reads every manifest's `permissions` array
-  and upserts `Permission` rows would eliminate the "locked out of my new
-  plugin" class of bug entirely (role *assignment* stays manual, which is
-  correct).
+- **P14 🟢 mostly fixed.** ~~Permission keys are not synced to the DB~~ —
+  `pnpm --filter @repo/db run sync-permissions`
+  (`packages/db/scripts/sync-permissions.ts`) statically scans every
+  `packages/plugin-<name>/src` file for `withPermission("key")` calls
+  (server-only, router.ts) and `requiredPermissions`/`permissions` array
+  literals (client-safe, manifest.ts) and upserts a `Permission` row for
+  each — a static text scan rather than a dynamic import, since router.ts
+  needs `@repo/db` and manifest.ts pulls in React components neither of
+  which should execute just to read a list of strings. It also flags (but
+  doesn't delete) DB permissions no source file references anymore. Role
+  *assignment* stays manual, which is correct — use the Admin panel. Still
+  manual: remembering to *run* the script after adding a permission (no
+  CI check wires this in yet).
 - **P15 ⚪ Every plugin page and widget creates its own `QueryClient`.** By
   design (ADR-002) each plugin owns its provider, but on the dashboard this
   means N parallel QueryClients, and a plugin's widget and page don't share

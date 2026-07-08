@@ -5,5 +5,5 @@
     "moduleResolution": "node",
     "esModuleInterop": true
   },
-  "include": ["src", "prisma"]
+  "include": ["src", "prisma", "scripts"]
 }
