@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink } from "@trpc/client";
+import { signOut } from "next-auth/react";
 import superjson from "superjson";
 
 import { Badge } from "@repo/ui/components/badge";
@@ -68,6 +69,7 @@ function ProfilePageInner() {
     <>
       <ProfileDetailsCard user={meQuery.data} />
       <PasswordCard />
+      <SessionCard />
     </>
   );
 }
@@ -205,6 +207,32 @@ function PasswordCard() {
       <CardFooter>
         <Button type="submit" form="profile-password-form" disabled={changePassword.isPending}>
           {changePassword.isPending ? "Saving…" : "Change password"}
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function SessionCard() {
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Session</CardTitle>
+        <CardDescription>Sign out of your account on this device.</CardDescription>
+      </CardHeader>
+      <CardFooter>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isSigningOut}
+          onClick={() => {
+            setIsSigningOut(true);
+            void signOut({ callbackUrl: "/login" });
+          }}
+        >
+          {isSigningOut ? "Signing out…" : "Sign out"}
         </Button>
       </CardFooter>
     </Card>

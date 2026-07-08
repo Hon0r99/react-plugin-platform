@@ -21,7 +21,8 @@
     "superjson": "^2.2.6",
     "zod": "catalog:",
     "bcryptjs": "^3.0.3",
-    "react": "catalog:"
+    "react": "catalog:",
+    "next-auth": "catalog:"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
