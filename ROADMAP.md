@@ -202,12 +202,17 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
 
 ### Auth & security
 
-- **P5 🔴 Permissions are frozen into the JWT at sign-in.** `authorize()`
-  bakes roles/permissions into the token; nothing refreshes them. Revoking
-  a permission or role via the admin-lite panel has **no effect on active
-  sessions** until the user logs out — an admin cannot actually lock anyone
-  out. Fix options: re-read permissions from the DB in the `jwt` callback
-  (per-request or TTL'd), or short token lifetime + refresh.
+- **P5 🟢 fixed.** ~~Permissions are frozen into the JWT at sign-in~~ — the
+  `jwt` callback (`packages/auth/src/options.ts`) now re-reads roles/
+  permissions from the DB on every request (not just at sign-in), via a
+  shared `loadRolesAndPermissions()` helper in the new
+  `packages/auth/src/permissions.ts` (also used by `authorize()`, replacing
+  the duplicated nested `include`). A role/permission revoked via
+  admin-lite now takes effect on the user's very next request, no logout
+  required; a deleted or role-less user ends up with zero permissions
+  rather than stale ones. Chosen over a TTL cache or short-lived tokens
+  since this app is single-instance and small-scale (see P17) — per-request
+  DB reads are the simplest correct fix here.
 - **P6 🟢 mostly fixed.** ~~No rate limiting or lockout on the credentials
   login~~ — `packages/auth/src/rateLimit.ts` locks an email out for 1
   minute after 5 consecutive failed attempts (in-memory, keyed by

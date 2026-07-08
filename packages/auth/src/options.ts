@@ -5,6 +5,7 @@ import { prisma } from "@repo/db";
 import { compare } from "bcryptjs";
 import type { SessionUser } from "./types";
 import { isLockedOut, recordFailure, recordSuccess } from "./rateLimit";
+import { deriveRolesAndPermissions, loadRolesAndPermissions, rolesInclude } from "./permissions";
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -33,17 +34,7 @@ export const authOptions: NextAuthOptions = {
 
         const user = await prisma.user.findUnique({
           where: { email },
-          include: {
-            roles: {
-              include: {
-                role: {
-                  include: {
-                    permissions: { include: { permission: true } },
-                  },
-                },
-              },
-            },
-          },
+          include: rolesInclude,
         });
 
         if (!user?.passwordHash || !(await compare(password, user.passwordHash))) {
@@ -52,10 +43,7 @@ export const authOptions: NextAuthOptions = {
         }
         recordSuccess(rateLimitKey);
 
-        const roles = user.roles.map(ur => ur.role.name);
-        const permissions = user.roles.flatMap(ur =>
-          ur.role.permissions.map(rp => rp.permission.key)
-        );
+        const { roles, permissions } = deriveRolesAndPermissions(user);
 
         return { id: user.id, name: user.name, email: user.email, roles, permissions };
       },
@@ -68,6 +56,18 @@ export const authOptions: NextAuthOptions = {
         token.userId = user.id;
         token.roles = (user as any).roles ?? [];
         token.permissions = (user as any).permissions ?? [];
+        return token;
+      }
+
+      // Re-read from the DB on every request instead of trusting the roles/
+      // permissions baked into the token at sign-in (ROADMAP.md P5) — so
+      // revoking a role/permission via admin-lite takes effect immediately
+      // instead of only after the user logs out and back in. A deleted or
+      // role-less user ends up with no permissions rather than stale ones.
+      if (token.userId) {
+        const fresh = await loadRolesAndPermissions(token.userId as string);
+        token.roles = fresh?.roles ?? [];
+        token.permissions = fresh?.permissions ?? [];
       }
       return token;
     },
