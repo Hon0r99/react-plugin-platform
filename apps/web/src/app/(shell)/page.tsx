@@ -1,6 +1,7 @@
 import { hasPermissions } from "@repo/core-rbac";
 import { plugins } from "@/core/plugins/registry";
 import { getSession } from "@/core/auth/getSession";
+import { WidgetErrorBoundary } from "@/core/shell/WidgetErrorBoundary";
 
 export default async function Dashboard() {
   const session = await getSession();
@@ -22,7 +23,9 @@ export default async function Dashboard() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {widgets.map(w => (
-            <w.component key={w.id} />
+            <WidgetErrorBoundary key={w.id} widgetId={w.id}>
+              <w.component />
+            </WidgetErrorBoundary>
           ))}
         </div>
       )}

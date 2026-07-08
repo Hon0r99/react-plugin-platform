@@ -225,10 +225,14 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   no dynamic segments, so no plugin can have a detail page
   (`/tasks/abc123`). The contract (`PluginRoute`) has no params story
   either. See plugin idea #9 for a forcing function.
-- **P10 🟡 One crashing dashboard widget takes down the whole `/` page.**
-  `(shell)/page.tsx` renders `plugins[].widgets` with no error boundary; a
-  plugin bug becomes a host-wide 500. Wrap each widget in an error boundary
-  (client component) — same argument applies to plugin route components.
+- **P10 🟢 mostly fixed.** ~~One crashing dashboard widget takes down the
+  whole `/` page~~ — `(shell)/page.tsx` now wraps each `plugins[].widgets`
+  entry in `WidgetErrorBoundary` (a class component; error boundaries have
+  no hook equivalent), so a crashing widget renders a small fallback card
+  instead of a host-wide 500. Verified by throwing inside a widget and
+  confirming the rest of the dashboard kept rendering. Still open: the same
+  argument applies to plugin route components (`[...slug]/page.tsx`), which
+  aren't wrapped yet.
 - **P11 🟡 Per-plugin API route files can silently drift.** Registering a
   plugin in `registry.ts` but forgetting
   `apps/web/src/app/api/trpc/<id>/[...trpc]/route.ts` (or mistyping the URL
