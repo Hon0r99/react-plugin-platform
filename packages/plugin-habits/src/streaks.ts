@@ -20,11 +20,18 @@ export function addDays(date: Date, days: number): Date {
   return next;
 }
 
-export function todayKey(): DateKey {
-  return toDateKey(new Date());
-}
+// No `todayKey()` here on purpose (see ROADMAP.md P16): this module is
+// shared by the router and is UTC-only by design, so a "what day is it
+// right now" helper here would silently reintroduce a server-computed,
+// non-local "today". `computeStreaks` below takes `today` as a parameter
+// instead — callers (the router) get it from the client, never from their
+// own clock. The client's *own* notion of "today" lives in
+// `localDate.ts`, a deliberately separate, local-time-only module.
 
-export function computeStreaks(dates: Date[]): { current: number; best: number } {
+export function computeStreaks(
+  dates: Date[],
+  today: DateKey
+): { current: number; best: number } {
   const keys = new Set(dates.map(toDateKey));
   if (keys.size === 0) return { current: 0, best: 0 };
 
@@ -39,13 +46,13 @@ export function computeStreaks(dates: Date[]): { current: number; best: number }
   }
 
   let current = 0;
-  let cursor = new Date();
+  let cursorKey = today;
   // If today isn't checked in yet, the streak isn't broken until the day
   // ends — start counting from yesterday instead.
-  if (!keys.has(toDateKey(cursor))) cursor = addDays(cursor, -1);
-  while (keys.has(toDateKey(cursor))) {
+  if (!keys.has(cursorKey)) cursorKey = toDateKey(addDays(dateKeyToDate(cursorKey), -1));
+  while (keys.has(cursorKey)) {
     current += 1;
-    cursor = addDays(cursor, -1);
+    cursorKey = toDateKey(addDays(dateKeyToDate(cursorKey), -1));
   }
 
   return { current, best };

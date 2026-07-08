@@ -5,10 +5,7 @@ import { TRPCError } from "@trpc/server";
 
 const WORK_DURATION_SEC = 25 * 60;
 const BREAK_DURATION_SEC = 5 * 60;
-
-function startOfUTCDay(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-}
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function requireOwnSession(id: string, userId: string) {
   const session = await db.pomodoroSession.findUnique({ where: { id } });
@@ -19,22 +16,30 @@ async function requireOwnSession(id: string, userId: string) {
 }
 
 export const pomodoroRouter = router({
-  status: protectedProcedure.query(async ({ ctx }) => {
-    const [active, completedToday] = await Promise.all([
-      db.pomodoroSession.findFirst({
-        where: { ownerId: ctx.session.userId, completedAt: null },
-      }),
-      db.pomodoroSession.count({
-        where: {
-          ownerId: ctx.session.userId,
-          phase: "WORK",
-          completed: true,
-          completedAt: { gte: startOfUTCDay(new Date()) },
-        },
-      }),
-    ]);
-    return { active, completedToday };
-  }),
+  // `dayStart` is the start of the caller's own local calendar day,
+  // computed client-side (see plugin-pomodoro/src/localDay.ts) — the
+  // router never computes "today" itself (ROADMAP.md P16), so "completed
+  // today" always matches the day the user is actually looking at,
+  // regardless of what timezone the server process runs in.
+  status: protectedProcedure
+    .input(z.object({ dayStart: z.date() }))
+    .query(async ({ ctx, input }) => {
+      const dayEnd = new Date(input.dayStart.getTime() + DAY_MS);
+      const [active, completedToday] = await Promise.all([
+        db.pomodoroSession.findFirst({
+          where: { ownerId: ctx.session.userId, completedAt: null },
+        }),
+        db.pomodoroSession.count({
+          where: {
+            ownerId: ctx.session.userId,
+            phase: "WORK",
+            completed: true,
+            completedAt: { gte: input.dayStart, lt: dayEnd },
+          },
+        }),
+      ]);
+      return { active, completedToday };
+    }),
 
   // Always starts a WORK session — a Pomodoro always begins with focus
   // time; breaks only ever happen via the auto-transition in `complete`.

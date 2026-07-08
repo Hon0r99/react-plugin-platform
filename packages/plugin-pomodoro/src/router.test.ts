@@ -34,6 +34,40 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("status", () => {
+  it("computes completedToday from the caller-supplied dayStart, not the server clock", async () => {
+    db.pomodoroSession.findFirst.mockResolvedValue(null);
+    db.pomodoroSession.count.mockResolvedValue(3);
+
+    // The server clock is faked to 2026-07-04T12:00:00Z (see beforeEach),
+    // but the caller reports a different local day entirely — the query
+    // must follow the caller, not `new Date()`.
+    const dayStart = new Date("2026-07-05T00:00:00.000Z");
+    const result = await callerFor("u1").status({ dayStart });
+
+    expect(db.pomodoroSession.count).toHaveBeenCalledWith({
+      where: {
+        ownerId: "u1",
+        phase: "WORK",
+        completed: true,
+        completedAt: { gte: dayStart, lt: new Date("2026-07-06T00:00:00.000Z") },
+      },
+    });
+    expect(result.completedToday).toBe(3);
+  });
+
+  it("returns the caller's active session", async () => {
+    db.pomodoroSession.findFirst.mockResolvedValue({ id: "s1" });
+    db.pomodoroSession.count.mockResolvedValue(0);
+
+    const result = await callerFor("u1").status({
+      dayStart: new Date("2026-07-04T00:00:00.000Z"),
+    });
+
+    expect(result.active).toEqual({ id: "s1" });
+  });
+});
+
 describe("start", () => {
   it("rejects starting a new session while one is already active", async () => {
     db.pomodoroSession.findFirst.mockResolvedValue({ id: "existing" });

@@ -31,6 +31,7 @@ import {
 import { trpc, type RouterOutputs } from "./client";
 import { HabitsProvider } from "./HabitsProvider";
 import { HeatmapGrid } from "./HeatmapGrid";
+import { todayLocalKey } from "./localDate";
 
 type Habit = RouterOutputs["list"][number];
 
@@ -54,7 +55,10 @@ export function HabitsPage() {
 }
 
 function HabitList() {
-  const habitsQuery = trpc.list.useQuery();
+  // Computed once per render, from the browser's own clock — the server
+  // never guesses what day it is (ROADMAP.md P16).
+  const today = todayLocalKey();
+  const habitsQuery = trpc.list.useQuery({ today });
 
   if (habitsQuery.isLoading) {
     return <p className="text-muted-foreground text-sm">Loading…</p>;
@@ -75,13 +79,13 @@ function HabitList() {
   return (
     <div className="flex flex-col gap-4">
       {habits.map(habit => (
-        <HabitCard key={habit.id} habit={habit} />
+        <HabitCard key={habit.id} habit={habit} today={today} />
       ))}
     </div>
   );
 }
 
-function HabitCard({ habit }: { habit: Habit }) {
+function HabitCard({ habit, today }: { habit: Habit; today: string }) {
   const utils = trpc.useUtils();
   const toggle = trpc.toggleCheckin.useMutation({
     onSuccess: () => utils.list.invalidate(),
@@ -115,8 +119,9 @@ function HabitCard({ habit }: { habit: Habit }) {
 
       <HeatmapGrid
         checkinDates={checkinDates}
+        today={today}
         disabled={toggle.isPending}
-        onToggle={date => toggle.mutate({ habitId: habit.id, date })}
+        onToggle={date => toggle.mutate({ habitId: habit.id, date, today })}
       />
       {toggle.error && <p className="text-destructive text-xs">{toggle.error.message}</p>}
     </div>

@@ -321,14 +321,42 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
 
 ### Domain logic
 
-- **P16 🟡 Day boundaries are timezone-naïve and mutually inconsistent.**
-  Pomodoro's "completed today" counts from **UTC** midnight
-  (`startOfUTCDay`, `packages/plugin-pomodoro/src/router.ts`), while
-  habits' "can't check in for the future" uses the **server's local** day
-  (`todayKey()` in `packages/plugin-habits/src/streaks.ts`). A user in
-  UTC+5 gets wrong "today" from both, and differently from each. Fix: pass
-  the client's IANA timezone (or date key) into the procedures, or
-  standardize on one documented convention.
+- **P16 🟢 fixed.** ~~Day boundaries are timezone-naïve and mutually
+  inconsistent~~ — standardized on one convention: **the server never
+  computes "today" for itself; the client always supplies it**, sourced
+  from the browser's local clock (not UTC, not the server's timezone).
+  Concretely:
+  - `plugin-habits`: `list` and `toggleCheckin` now take a required
+    `today` (`"YYYY-MM-DD"`) input, computed client-side by the new
+    `packages/plugin-habits/src/localDate.ts` (`todayLocalKey()`,
+    `addLocalDays()`) and threaded into `computeStreaks(dates, today)` —
+    which dropped its internal `new Date()` call entirely.
+    `HeatmapGrid.tsx`'s 12-week grid now builds itself from that same
+    local `today` prop instead of `streaks.ts`'s UTC-only `todayKey()`
+    (removed — see below), fixing a second, client-side instance of the
+    same bug (the grid used to mark "today" as a disabled future cell for
+    anyone west of UTC in the evening).
+  - `plugin-pomodoro`: `status` now takes a required `dayStart: Date`
+    input — a real instant (the start of the caller's local calendar day),
+    computed client-side by the new `packages/plugin-pomodoro/src/
+    localDay.ts` (`startOfLocalDay()`) — and filters `completedAt` against
+    `[dayStart, dayStart + 24h)` instead of `startOfUTCDay(new Date())`
+    (removed).
+  - `streaks.ts`'s UTC-only `toDateKey`/`addDays`/`dateKeyToDate` stay
+    exactly as they were — they're calendar-math/formatting helpers over a
+    *given* date, not "what time is it now", and remain correctly shared
+    between router and client for that purpose. Only the two `new Date()`
+    "what day is it" call sites (`todayKey()` in streaks.ts, `startOfUTCDay`
+    in pomodoro's router) were removed.
+  - Verified live: created a habit, checked it in for today (accepted),
+    attempted a checkin for the following day (rejected with
+    `BAD_REQUEST`, no DB write), confirmed `list` reports a 1-day streak,
+    and confirmed pomodoro's `status` computes `completedToday` from a
+    client-supplied `dayStart` rather than server time. Covered by updated
+    `packages/plugin-habits/src/streaks.test.ts` (now takes `today` as a
+    plain argument, no fake timers needed), new
+    `packages/plugin-habits/src/router.test.ts`, and a new `status`
+    describe block in `packages/plugin-pomodoro/src/router.test.ts`.
 - **P17 ⚪ No pagination anywhere.** `users.list`, tasks, habits, checkins
   (12-week grid loads all checkins ever) — all unbounded `findMany`. Fine
   for a pet project; becomes the first perf cliff with real data.

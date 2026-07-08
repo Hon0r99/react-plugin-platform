@@ -1,20 +1,22 @@
 "use client";
 
-import { addDays, toDateKey, todayKey, type DateKey } from "./streaks";
+import type { DateKey } from "./streaks";
+import { addLocalDays } from "./localDate";
 
 const WEEKS = 12;
 
-function startOfWeek(date: Date): Date {
-  return addDays(date, -date.getUTCDay());
+function startOfWeek(dateKey: DateKey): DateKey {
+  const [y, m, d] = dateKey.split("-").map(Number) as [number, number, number];
+  const weekday = new Date(y, m - 1, d).getDay();
+  return addLocalDays(dateKey, -weekday);
 }
 
-function buildWeeks(): { key: DateKey; future: boolean }[][] {
-  const gridStart = addDays(startOfWeek(new Date()), -(WEEKS - 1) * 7);
-  const today = todayKey();
+function buildWeeks(today: DateKey): { key: DateKey; future: boolean }[][] {
+  const gridStart = addLocalDays(startOfWeek(today), -(WEEKS - 1) * 7);
 
   return Array.from({ length: WEEKS }, (_, week) =>
     Array.from({ length: 7 }, (_, day) => {
-      const key = toDateKey(addDays(gridStart, week * 7 + day));
+      const key = addLocalDays(gridStart, week * 7 + day);
       return { key, future: key > today };
     })
   );
@@ -22,14 +24,16 @@ function buildWeeks(): { key: DateKey; future: boolean }[][] {
 
 export function HeatmapGrid({
   checkinDates,
+  today,
   onToggle,
   disabled = false,
 }: {
   checkinDates: Set<DateKey>;
+  today: DateKey;
   onToggle: (date: DateKey) => void;
   disabled?: boolean;
 }) {
-  const weeks = buildWeeks();
+  const weeks = buildWeeks(today);
 
   return (
     <div className="flex gap-0.5">

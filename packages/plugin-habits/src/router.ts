@@ -2,7 +2,7 @@ import { router, protectedProcedure } from "@repo/trpc";
 import { db } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { computeStreaks, dateKeyToDate, toDateKey, todayKey } from "./streaks";
+import { computeStreaks, dateKeyToDate, toDateKey } from "./streaks";
 
 const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 
@@ -15,24 +15,30 @@ async function requireOwnHabit(id: string, userId: string) {
 }
 
 export const habitsRouter = router({
-  list: protectedProcedure.query(async ({ ctx }) => {
-    const habits = await db.habit.findMany({
-      where: { ownerId: ctx.session.userId },
-      include: { checkins: { select: { date: true } } },
-      orderBy: { createdAt: "asc" },
-    });
+  // `today` is the client's own local date key (see plugin-habits/src/
+  // localDate.ts) — the router never asks its own clock what day it is
+  // (ROADMAP.md P16), so streak math always agrees with what the caller
+  // sees on screen, regardless of server timezone.
+  list: protectedProcedure
+    .input(z.object({ today: dateKeySchema }))
+    .query(async ({ ctx, input }) => {
+      const habits = await db.habit.findMany({
+        where: { ownerId: ctx.session.userId },
+        include: { checkins: { select: { date: true } } },
+        orderBy: { createdAt: "asc" },
+      });
 
-    return habits.map(({ checkins, ...habit }) => {
-      const dates = checkins.map(c => c.date);
-      const streaks = computeStreaks(dates);
-      return {
-        ...habit,
-        checkinDates: dates.map(toDateKey),
-        currentStreak: streaks.current,
-        bestStreak: streaks.best,
-      };
-    });
-  }),
+      return habits.map(({ checkins, ...habit }) => {
+        const dates = checkins.map(c => c.date);
+        const streaks = computeStreaks(dates, input.today);
+        return {
+          ...habit,
+          checkinDates: dates.map(toDateKey),
+          currentStreak: streaks.current,
+          bestStreak: streaks.best,
+        };
+      });
+    }),
 
   create: protectedProcedure
     .input(z.object({ name: z.string().min(1), description: z.string().optional() }))
@@ -55,10 +61,10 @@ export const habitsRouter = router({
     }),
 
   toggleCheckin: protectedProcedure
-    .input(z.object({ habitId: z.string(), date: dateKeySchema }))
+    .input(z.object({ habitId: z.string(), date: dateKeySchema, today: dateKeySchema }))
     .mutation(async ({ input, ctx }) => {
       await requireOwnHabit(input.habitId, ctx.session.userId);
-      if (input.date > todayKey()) {
+      if (input.date > input.today) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Can't check in for a future date" });
       }
 

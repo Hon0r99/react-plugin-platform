@@ -7,6 +7,7 @@ import { Button } from "@repo/ui/components/button";
 
 import { trpc, type RouterOutputs } from "./client";
 import { PomodoroProvider } from "./PomodoroProvider";
+import { startOfLocalDay } from "./localDay";
 
 type Active = NonNullable<RouterOutputs["status"]["active"]>;
 
@@ -28,7 +29,13 @@ export function PomodoroPage() {
 
 function Timer() {
   const utils = trpc.useUtils();
-  const statusQuery = trpc.status.useQuery(undefined, { refetchInterval: 5000 });
+  // Computed fresh each render, from the browser's own clock — stable
+  // across re-renders within the same local day, so it won't cause the
+  // query to keep refetching. See ROADMAP.md P16.
+  const statusQuery = trpc.status.useQuery(
+    { dayStart: startOfLocalDay() },
+    { refetchInterval: 5000 }
+  );
 
   const start = trpc.start.useMutation({ onSuccess: () => utils.status.invalidate() });
   const complete = trpc.complete.useMutation({ onSuccess: () => utils.status.invalidate() });
