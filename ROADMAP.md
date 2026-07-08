@@ -233,12 +233,17 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   confirming the rest of the dashboard kept rendering. Still open: the same
   argument applies to plugin route components (`[...slug]/page.tsx`), which
   aren't wrapped yet.
-- **P11 🟡 Per-plugin API route files can silently drift.** Registering a
-  plugin in `registry.ts` but forgetting
-  `apps/web/src/app/api/trpc/<id>/[...trpc]/route.ts` (or mistyping the URL
-  segment) produces no build error — only runtime 404s. A tiny script (or
-  test) that diffs registry ids against `app/api/trpc/*` directories would
-  catch it; ADR-002 accepts the boilerplate, not the silence.
+- **P11 🟢 mostly fixed.** ~~Per-plugin API route files can silently
+  drift~~ — `pnpm --filter web run check-api-routes`
+  (`apps/web/scripts/check-api-routes.mjs`, now also a CI step) diffs
+  `registry.ts` against `packages/plugin-*/package.json` `./router`
+  exports, the `apps/web/src/app/api/trpc/<id>` folders, the `endpoint:`
+  string inside each `route.ts`, and every `httpBatchLink({ url: ... })`
+  in that plugin's source — catching both a missing route file and a
+  mistyped URL segment on either side, plus an orphaned route folder left
+  behind by a renamed or removed plugin. Verified by deliberately breaking
+  each of those (missing route dir + orphaned dir, wrong `endpoint:`,
+  wrong client `url:`) and confirming it was caught, then reverting.
 - **P12 ✅ fixed.** ~~`(session as any).permissions` casts~~ in
   `(shell)/page.tsx` and `[...slug]/page.tsx` removed — the
   `next-auth.d.ts` augmentation types `session.permissions` directly (they
