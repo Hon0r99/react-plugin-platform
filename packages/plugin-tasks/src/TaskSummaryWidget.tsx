@@ -48,14 +48,14 @@ function TaskSummaryWidgetInner() {
 
   return (
     <WidgetShell>
-      <div className="text-muted-foreground flex gap-4 text-sm">
-        <span className="flex items-center gap-1">
+      <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <span className="flex items-center gap-1 whitespace-nowrap">
           <Circle className="size-3.5" /> {counts.TODO} to do
         </span>
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-1 whitespace-nowrap">
           <CircleDot className="size-3.5" /> {counts.IN_PROGRESS} in progress
         </span>
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-1 whitespace-nowrap">
           <CheckCircle2 className="size-3.5" /> {counts.DONE} done
         </span>
       </div>

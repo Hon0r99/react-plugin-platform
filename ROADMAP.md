@@ -240,10 +240,11 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   `next-auth.d.ts` augmentation types `session.permissions` directly (they
   were also `eslint` errors once lint ran in CI). Two `(e: any)` handlers in
   `LoginForm.tsx` were fixed at the same time.
-- **P13 ⚪ `SidebarNav` uses `<a>` instead of `next/link`** — every nav
-  click is a full page reload, discarding all client state (including a
-  running pomodoro's in-memory tick). The shell also mixes inline `style`
-  attributes with Tailwind (`(shell)/layout.tsx`, `SidebarNav.tsx`).
+- **P13 🟢 mostly fixed.** ~~`SidebarNav` uses `<a>` instead of `next/link`~~
+  — swapped to `next/link`, confirmed client-side transitions (no full
+  reload) between plugin pages. Still open: the shell mixes inline `style`
+  attributes with Tailwind (`(shell)/layout.tsx`, `SidebarNav.tsx`) —
+  cosmetic, not a behavior bug.
 - **P14 🟡 Permission keys are not synced to the DB** — documented as the
   top footgun (README, PLUGINS.md step 5), but still manual. A
   `sync-permissions` script that reads every manifest's `permissions` array

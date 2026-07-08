@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { hasPermissions } from "@repo/core-rbac";
 import { plugins } from "@/core/plugins/registry";
@@ -19,10 +20,11 @@ export function SidebarNav() {
 
   return (
     <nav style={{ display: "grid", gap: 8 }}>
+      <Link href="/">Dashboard</Link>
       {nav.map(item => (
-        <a key={item.href} href={item.href}>
+        <Link key={item.href} href={item.href}>
           {item.label}
-        </a>
+        </Link>
       ))}
     </nav>
   );
