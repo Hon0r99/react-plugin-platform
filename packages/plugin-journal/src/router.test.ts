@@ -5,6 +5,7 @@ const { db } = vi.hoisted(() => ({
   db: {
     journalEntry: {
       findMany: vi.fn(),
+      count: vi.fn(),
       findUnique: vi.fn(),
       upsert: vi.fn(),
       deleteMany: vi.fn(),
@@ -25,14 +26,28 @@ beforeEach(() => {
 });
 
 describe("list", () => {
-  it("only queries entries scoped to the caller", async () => {
+  it("only queries entries scoped to the caller, defaulting to page 1", async () => {
     db.journalEntry.findMany.mockResolvedValue([]);
+    db.journalEntry.count.mockResolvedValue(0);
 
-    await callerFor("u1").list();
+    const result = await callerFor("u1").list();
 
     expect(db.journalEntry.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { ownerId: "u1" } })
+      expect.objectContaining({ where: { ownerId: "u1" }, skip: 0, take: 20 })
     );
+    expect(result).toEqual({ items: [], totalCount: 0, page: 1, pageSize: 20 });
+  });
+
+  it("paginates by offsetting skip/take from the given page", async () => {
+    db.journalEntry.findMany.mockResolvedValue([]);
+    db.journalEntry.count.mockResolvedValue(45);
+
+    const result = await callerFor("u1").list({ page: 3 });
+
+    expect(db.journalEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 40, take: 20 })
+    );
+    expect(result.totalCount).toBe(45);
   });
 });
 

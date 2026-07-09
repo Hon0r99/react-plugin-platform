@@ -6,12 +6,25 @@ const dateKeySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a YYYY-MM-DD date key");
 
+// Offset pagination (ROADMAP.md P17 — `list` was an unbounded `findMany`
+// that would eventually load a user's entire journal on every visit).
+// `page` is 1-indexed; the whole input is optional so existing no-arg
+// callers still default to page 1.
+const PAGE_SIZE = 20;
+const listInputSchema = z.object({ page: z.number().int().min(1).default(1) }).default({ page: 1 });
+
 export const journalRouter = router({
-  list: protectedProcedure.query(async ({ ctx }) => {
-    return db.journalEntry.findMany({
-      where: { ownerId: ctx.session.userId },
-      orderBy: { date: "desc" },
-    });
+  list: protectedProcedure.input(listInputSchema).query(async ({ ctx, input }) => {
+    const [items, totalCount] = await Promise.all([
+      db.journalEntry.findMany({
+        where: { ownerId: ctx.session.userId },
+        orderBy: { date: "desc" },
+        skip: (input.page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+      }),
+      db.journalEntry.count({ where: { ownerId: ctx.session.userId } }),
+    ]);
+    return { items, totalCount, page: input.page, pageSize: PAGE_SIZE };
   }),
 
   // Returns null (not NOT_FOUND) for a date with no entry yet — that's the

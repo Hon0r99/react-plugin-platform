@@ -112,4 +112,43 @@ describe("list", () => {
 
     expect(result[0]).toMatchObject({ currentStreak: 1 });
   });
+
+  it("bounds the checkins query to a rolling window instead of full history", async () => {
+    db.habit.findMany.mockResolvedValue([]);
+
+    await callerFor("u1").list({ today: "2026-07-04", days: 30 });
+
+    expect(db.habit.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          checkins: {
+            where: { date: { gte: new Date("2026-06-04T00:00:00.000Z") } },
+            select: { date: true },
+          },
+        },
+      })
+    );
+  });
+
+  it("defaults the window to 86 days when not specified", async () => {
+    db.habit.findMany.mockResolvedValue([]);
+
+    await callerFor("u1").list({ today: "2026-07-04" });
+
+    expect(db.habit.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          checkins: {
+            where: { date: { gte: new Date("2026-04-09T00:00:00.000Z") } },
+            select: { date: true },
+          },
+        },
+      })
+    );
+  });
+
+  it("rejects a window larger than 86 days", async () => {
+    await expect(callerFor("u1").list({ today: "2026-07-04", days: 200 })).rejects.toThrow();
+    expect(db.habit.findMany).not.toHaveBeenCalled();
+  });
 });

@@ -28,6 +28,9 @@ export function addDays(date: Date, days: number): Date {
 // own clock. The client's *own* notion of "today" lives in
 // `localDate.ts`, a deliberately separate, local-time-only module.
 
+// `dates` is whatever history the caller passes in — the router bounds it
+// to a rolling window (see MAX_HISTORY_DAYS in router.ts, ROADMAP.md P17),
+// so `best` here means "best streak within that window", not all-time.
 export function computeStreaks(
   dates: Date[],
   today: DateKey

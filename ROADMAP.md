@@ -357,9 +357,35 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
     plain argument, no fake timers needed), new
     `packages/plugin-habits/src/router.test.ts`, and a new `status`
     describe block in `packages/plugin-pomodoro/src/router.test.ts`.
-- **P17 ⚪ No pagination anywhere.** `users.list`, tasks, habits, checkins
-  (12-week grid loads all checkins ever) — all unbounded `findMany`. Fine
-  for a pet project; becomes the first perf cliff with real data.
+- **P17 🟢 fixed.** ~~No pagination anywhere~~ — addressed per call site
+  rather than with one generic mechanism, since "unbounded" meant different
+  things in each place:
+  - `admin-lite` `users.list` and `plugin-journal` `list` are genuine flat
+    lists with no natural row cap, so they got real offset pagination —
+    `{ page }` in, `{ items, totalCount, page, pageSize }` out (`page`
+    1-indexed, `pageSize` 20, first pagination convention in this
+    codebase). `UsersTab.tsx` and `JournalListPage.tsx` got matching
+    Prev/Next controls; both default to page 1 when `page` is omitted, so
+    no existing caller broke.
+  - `plugin-tasks` `list` feeds a 3-column kanban board, where paginating
+    each column independently is an awkward UX for little benefit at this
+    scale — just capped with `take: 200`, ordered soonest-due-first so the
+    most relevant tasks survive the cap. No UI change.
+  - `plugin-habits` `list`'s real problem wasn't the habit rows (there are
+    never many) but the *checkins* included per habit — unbounded full
+    history. It now takes a `days` input (`1–86`, default `86`, covers the
+    12-week/84-day heatmap grid plus a couple of days of slack) and only
+    fetches checkins within that window; `computeStreaks`' "best streak"
+    is therefore "best within the window," not all-time — a deliberate,
+    documented accuracy/performance trade-off rather than an oversight.
+  - Verified live (curl against a real session): `users.list`/`journal.list`
+    both default correctly to page 1 with no input, an out-of-range page
+    returns an empty `items` array with the correct `totalCount` (no
+    crash), and `habits.list` still works unchanged for callers that don't
+    pass `days`. Covered by new/updated tests in
+    `packages/plugin-admin-lite` (none existed before — this router's
+    first test file), `packages/plugin-journal/src/router.test.ts`, and
+    `packages/plugin-habits/src/router.test.ts`.
 
 ### Documentation (fixed in this pass)
 

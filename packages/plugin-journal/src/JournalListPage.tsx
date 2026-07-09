@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { Button } from "@repo/ui/components/button";
 
@@ -29,10 +30,11 @@ export function JournalListPage() {
   );
 }
 
-type Entry = RouterOutputs["list"][number];
+type Entry = RouterOutputs["list"]["items"][number];
 
 function EntryList() {
-  const entriesQuery = trpc.list.useQuery();
+  const [page, setPage] = useState(1);
+  const entriesQuery = trpc.list.useQuery({ page });
 
   if (entriesQuery.isLoading) {
     return <p className="text-muted-foreground text-sm">Loading…</p>;
@@ -41,8 +43,12 @@ function EntryList() {
     return <p className="text-destructive text-sm">{entriesQuery.error.message}</p>;
   }
 
-  const entries = entriesQuery.data ?? [];
-  if (entries.length === 0) {
+  const entries = entriesQuery.data?.items ?? [];
+  const totalCount = entriesQuery.data?.totalCount ?? 0;
+  const pageSize = entriesQuery.data?.pageSize ?? 1;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  if (totalCount === 0) {
     return (
       <p className="text-muted-foreground text-sm">
         No entries yet — write today&apos;s to get started.
@@ -51,11 +57,39 @@ function EntryList() {
   }
 
   return (
-    <ul className="flex flex-col gap-2">
-      {entries.map(entry => (
-        <EntryRow key={entry.id} entry={entry} />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
+        {entries.map(entry => (
+          <EntryRow key={entry.id} entry={entry} />
+        ))}
+      </ul>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-muted-foreground text-xs">
+            Page {page} of {totalPages}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage(p => p - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage(p => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

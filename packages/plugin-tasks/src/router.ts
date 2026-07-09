@@ -14,10 +14,16 @@ async function requireOwnTask(id: string, userId: string) {
 }
 
 export const tasksRouter = router({
+  // The board has no pagination UI (a paginated kanban column is an
+  // awkward UX, see ROADMAP.md P17) — just a generous cap so one user's
+  // history can't make this query unbounded. Ordered soonest-due first, so
+  // a user who somehow has more than this many open tasks still sees the
+  // most urgent ones.
   list: protectedProcedure.query(async ({ ctx }) => {
     return db.task.findMany({
       where: { ownerId: ctx.session.userId },
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
+      take: 200,
     });
   }),
 

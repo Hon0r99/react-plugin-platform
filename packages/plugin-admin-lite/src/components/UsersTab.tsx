@@ -30,21 +30,27 @@ import {
 import { trpc, type RouterOutputs } from "../client";
 import { useHasPermission } from "../hooks/useHasPermission";
 
-type User = RouterOutputs["users"]["list"][number];
+type User = RouterOutputs["users"]["list"]["items"][number];
 type Role = RouterOutputs["roles"]["list"][number];
 
 export function UsersTab() {
   const canManage = useHasPermission("admin.users.manage");
-  const usersQuery = trpc.users.list.useQuery();
+  const [page, setPage] = useState(1);
+  const usersQuery = trpc.users.list.useQuery({ page });
   const rolesQuery = trpc.roles.list.useQuery();
+
+  const users = usersQuery.data?.items ?? [];
+  const totalCount = usersQuery.data?.totalCount ?? 0;
+  const pageSize = usersQuery.data?.pageSize ?? 1;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <p className="text-muted-foreground text-sm">
-          {usersQuery.data?.length ?? 0} user(s)
-        </p>
-        {canManage && <CreateUserDialog roles={rolesQuery.data ?? []} />}
+        <p className="text-muted-foreground text-sm">{totalCount} user(s)</p>
+        {canManage && (
+          <CreateUserDialog roles={rolesQuery.data ?? []} onCreated={() => setPage(1)} />
+        )}
       </div>
 
       <Table>
@@ -58,7 +64,7 @@ export function UsersTab() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {usersQuery.data?.map(user => (
+          {users.map(user => (
             <TableRow key={user.id}>
               <TableCell className="font-medium">{user.name ?? "—"}</TableCell>
               <TableCell>{user.email}</TableCell>
@@ -96,11 +102,37 @@ export function UsersTab() {
       {usersQuery.error && (
         <p className="text-destructive text-sm">{usersQuery.error.message}</p>
       )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-muted-foreground text-xs">
+            Page {page} of {totalPages}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage(p => p - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage(p => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function CreateUserDialog({ roles }: { roles: Role[] }) {
+function CreateUserDialog({ roles, onCreated }: { roles: Role[]; onCreated?: () => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -111,6 +143,7 @@ function CreateUserDialog({ roles }: { roles: Role[] }) {
   const create = trpc.users.create.useMutation({
     onSuccess: () => {
       void utils.users.list.invalidate();
+      onCreated?.();
       setOpen(false);
       setName("");
       setEmail("");

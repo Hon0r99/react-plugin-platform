@@ -2,9 +2,18 @@ import { router, protectedProcedure } from "@repo/trpc";
 import { db } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { computeStreaks, dateKeyToDate, toDateKey } from "./streaks";
+import { addDays, computeStreaks, dateKeyToDate, toDateKey } from "./streaks";
 
 const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
+
+// Bounds how far back `list` looks for checkins (ROADMAP.md P17 — loading
+// a habit's entire history is an unbounded query that only gets worse with
+// real data). 86 days covers the 12-week (84-day) heatmap grid plus a
+// couple of days of slack; "best streak" is therefore "best within this
+// window", not all-time — a deliberate accuracy/performance trade-off, not
+// an oversight.
+const MAX_HISTORY_DAYS = 86;
+const historyDaysSchema = z.number().int().min(1).max(MAX_HISTORY_DAYS).default(MAX_HISTORY_DAYS);
 
 async function requireOwnHabit(id: string, userId: string) {
   const habit = await db.habit.findUnique({ where: { id } });
@@ -20,11 +29,12 @@ export const habitsRouter = router({
   // (ROADMAP.md P16), so streak math always agrees with what the caller
   // sees on screen, regardless of server timezone.
   list: protectedProcedure
-    .input(z.object({ today: dateKeySchema }))
+    .input(z.object({ today: dateKeySchema, days: historyDaysSchema }))
     .query(async ({ ctx, input }) => {
+      const cutoff = addDays(dateKeyToDate(input.today), -input.days);
       const habits = await db.habit.findMany({
         where: { ownerId: ctx.session.userId },
-        include: { checkins: { select: { date: true } } },
+        include: { checkins: { where: { date: { gte: cutoff } }, select: { date: true } } },
         orderBy: { createdAt: "asc" },
       });
 
