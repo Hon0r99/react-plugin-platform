@@ -57,9 +57,12 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
+        // `user` is what authorize() returned above, which carries roles and
+        // permissions; next-auth's own `User` type doesn't know about them.
+        const authorized = user as typeof user & Partial<Pick<SessionUser, "roles" | "permissions">>;
         token.userId = user.id;
-        token.roles = (user as any).roles ?? [];
-        token.permissions = (user as any).permissions ?? [];
+        token.roles = authorized.roles ?? [];
+        token.permissions = authorized.permissions ?? [];
         return token;
       }
 

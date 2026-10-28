@@ -10,7 +10,9 @@
     "prisma": "^7.4.1",
     "ts-node": "^10.9.2",
     "@repo/typescript-config": "workspace:*",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "@repo/eslint-config": "workspace:*",
+    "eslint": "catalog:"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.4.1",
@@ -21,6 +23,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "sync-permissions": "ts-node --project tsconfig.seed.json scripts/sync-permissions.ts"
+    "sync-permissions": "ts-node --project tsconfig.seed.json scripts/sync-permissions.ts",
+    "lint": "eslint ."
   }
 }

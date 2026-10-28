@@ -64,6 +64,7 @@ packages/
   trpc/                    # tRPC primitives: router, procedure, withPermission
   ui/                      # shared component library (shadcn/ui based)
   typescript-config/       # shared tsconfig presets
+  eslint-config/           # shared ESLint presets (base, react) for packages
 
 docs/
   adr/                     # architecture decision records
@@ -149,11 +150,10 @@ pnpm typecheck
 pnpm --filter web build
 ```
 
-> **Known gap:** `pnpm test` currently executes **0 tasks** — no package has
-> tests yet (see [ROADMAP.md](ROADMAP.md), problem P2), so a passing `test`
-> run proves nothing. `pnpm typecheck` and `pnpm lint` are real, and CI
-> (`.github/workflows/ci.yml`) runs typecheck + lint + the web build on every
-> push/PR.
+> `pnpm typecheck`, `pnpm lint` and `pnpm test` all run in every package
+> (test coverage is still partial — see [ROADMAP.md](ROADMAP.md), problem
+> P2). CI (`.github/workflows/ci.yml`) runs typecheck + test + lint + the web
+> build on every push/PR.
 
 ## Architecture
 

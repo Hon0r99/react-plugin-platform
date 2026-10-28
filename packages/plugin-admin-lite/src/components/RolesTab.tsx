@@ -52,7 +52,7 @@ export function RolesTab() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <p className="text-muted-foreground text-sm">{rolesQuery.data?.length ?? 0} role(s)</p>
-        {canManage && <RoleFormDialog permissions={permissionsQuery.data ?? []} />}
+        {canManage && <RoleFormDialog />}
       </div>
 
       <Table>
@@ -88,7 +88,7 @@ export function RolesTab() {
               {canManage && (
                 <TableCell>
                   <div className="flex justify-end gap-2">
-                    <RoleFormDialog role={role} permissions={permissionsQuery.data ?? []} />
+                    <RoleFormDialog role={role} />
                     <ManageRolePermissionsDialog
                       role={role}
                       permissions={permissionsQuery.data ?? []}
@@ -112,13 +112,7 @@ export function RolesTab() {
   );
 }
 
-function RoleFormDialog({
-  role,
-  permissions,
-}: {
-  role?: Role;
-  permissions: Permission[];
-}) {
+function RoleFormDialog({ role }: { role?: Role }) {
   const isEdit = Boolean(role);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(role?.name ?? "");

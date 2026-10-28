@@ -7,12 +7,15 @@
   "devDependencies": {
     "@types/react": "catalog:",
     "@repo/typescript-config": "workspace:*",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "@repo/eslint-config": "workspace:*",
+    "eslint": "catalog:"
   },
   "dependencies": {
     "react": "catalog:"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   }
 }

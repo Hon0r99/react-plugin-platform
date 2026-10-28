@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink } from "@trpc/client";
 import { signOut } from "next-auth/react";
@@ -81,10 +81,16 @@ function ProfileDetailsCard({ user }: { user: Me }) {
   const [email, setEmail] = useState(user.email ?? "");
   const utils = trpc.useUtils();
 
-  useEffect(() => {
+  // Reset the form when the saved profile changes (e.g. after a save
+  // refetches `me`). Done during render rather than in an effect, which would
+  // render once with stale values first — see
+  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  const [syncedUser, setSyncedUser] = useState({ name: user.name, email: user.email });
+  if (syncedUser.name !== user.name || syncedUser.email !== user.email) {
+    setSyncedUser({ name: user.name, email: user.email });
     setName(user.name ?? "");
     setEmail(user.email ?? "");
-  }, [user.name, user.email]);
+  }
 
   const updateProfile = trpc.updateProfile.useMutation({
     onSuccess: () => utils.me.invalidate(),

@@ -203,8 +203,19 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   (CI uses it via `node-version-file`). Still open: scaffold boilerplate in
   root `package.json` (`"main": "index.js"`, empty description, `ISC`
   license).
-- **P5b ⚪ `lint` only exists in `apps/web`.** `turbo run lint` skips all 13
-  packages; plugin code is never linted.
+- **P5b ✅ fixed.** ~~`lint` only exists in `apps/web`~~ — new shared
+  `packages/eslint-config` (`base` for non-React packages, `react` for
+  plugins and `@repo/ui`) mirrors the typescript-eslint and react-hooks
+  rules `apps/web` gets from `eslint-config-next`; every package now has
+  `"lint": "eslint ."` and an `eslint.config.mjs`, so `pnpm lint` (and CI)
+  covers all 15 workspaces. Turning it on surfaced 8 errors, all fixed
+  rather than suppressed: `(user as any)` casts and an unused import in
+  `packages/auth/src/options.ts`, an unused `permissions` prop on
+  admin-lite's `RoleFormDialog`, and `setState` inside `useEffect` (an
+  extra render with stale values) in `ProfilePage.tsx` and
+  `JournalEntryPage.tsx`, now synced during render instead. The only rule
+  tweak: `no-empty-object-type` allows `interface X extends Y {}`, which
+  next-auth module augmentation in `packages/auth/src/types.ts` needs.
 
 ### Auth & security
 

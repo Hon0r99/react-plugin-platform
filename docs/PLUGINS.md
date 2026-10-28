@@ -45,15 +45,23 @@ plugin's UI talks to the database or does something else server-side.
     "react": "catalog:"
   },
   "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/react": "catalog:",
+    "eslint": "catalog:",
     "typescript": "catalog:"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   }
 }
 ```
 
 Add a `tsconfig.json` extending `@repo/typescript-config/react-library.json`
-(copy from `packages/plugin-hello/tsconfig.json`).
+(copy from `packages/plugin-hello/tsconfig.json`), and an `eslint.config.mjs`
+containing `export { default } from "@repo/eslint-config/react";` — without
+the `lint` script `pnpm lint` (and CI) silently skips your plugin.
 
 ## Step 2 — write the page component
 

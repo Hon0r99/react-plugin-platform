@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { RouteParams } from "@repo/plugin-contract";
 
 import { Button } from "@repo/ui/components/button";
@@ -29,9 +29,16 @@ function JournalEntryPageInner({ date }: { date: string }) {
   const utils = trpc.useUtils();
   const [body, setBody] = useState("");
 
-  useEffect(() => {
-    setBody(entryQuery.data?.body ?? "");
-  }, [entryQuery.data?.body]);
+  // Load the saved entry into the textarea whenever it changes (first load,
+  // date change, after save/delete). Done during render rather than in an
+  // effect — see
+  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  const savedBody = entryQuery.data?.body ?? "";
+  const [syncedBody, setSyncedBody] = useState<string | null>(null);
+  if (syncedBody !== savedBody) {
+    setSyncedBody(savedBody);
+    setBody(savedBody);
+  }
 
   const save = trpc.save.useMutation({
     onSuccess: () => {

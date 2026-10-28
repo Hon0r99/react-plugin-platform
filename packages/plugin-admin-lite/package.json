@@ -31,10 +31,13 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/react": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@repo/eslint-config": "workspace:*",
+    "eslint": "catalog:"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "eslint ."
   }
 }
