@@ -30,10 +30,12 @@
     "@types/react": "catalog:",
     "typescript": "catalog:",
     "@repo/eslint-config": "workspace:*",
-    "eslint": "catalog:"
+    "eslint": "catalog:",
+    "vitest": "catalog:"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "lint": "eslint ."
   }
 }

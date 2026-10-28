@@ -48,6 +48,17 @@ No per-router transformer config needed.
 **`Context`** — `{ session: SessionUser | null }`. Built per-request in
 `apps/web/src/server/context.ts` via `getServerSession(authOptions)`.
 
+## Tests
+
+```bash
+pnpm --filter @repo/trpc test
+```
+
+`trpc.test.ts` builds a tiny router from these helpers and checks that
+`protectedProcedure` throws `UNAUTHORIZED` without a session, and that
+`withPermission` throws `UNAUTHORIZED` without a session, `FORBIDDEN`
+without the exact permission (no prefix matching), and passes otherwise.
+
 ## Wiring a router into the host
 
 This package only provides the building blocks — it does not aggregate

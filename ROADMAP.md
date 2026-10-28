@@ -184,16 +184,19 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   `packages/trpc/tsconfig.json` was an **empty file** and `packages/auth`
   had no tsconfig at all — both fixed. `pnpm test` still executes 0 tasks
   because there are no tests (that's P2, still open).
-- **P2 🟢 mostly fixed.** ~~Zero automated tests~~ — `vitest` (catalog-pinned)
+- **P2 ✅ fixed.** ~~Zero automated tests~~ — `vitest` (catalog-pinned)
   is wired up per-package (`pnpm test` → `turbo run test`, now also run in
-  CI). Covered so far: `packages/core-rbac/src/hasPermissions.ts`,
-  `packages/plugin-habits/src/streaks.ts` (streak math over date keys,
-  including the "today not checked in yet" edge case), and router-level
-  tests (with a mocked `@repo/db`) for `plugin-tasks` and `plugin-pomodoro`
-  covering the `NOT_FOUND`-not-`FORBIDDEN` ownership convention and the
-  pomodoro `complete`-deadline check. Still untested: `plugin-admin-lite`,
-  `plugin-profile`, and the `core-rbac`/permission-gate paths at the
-  `@repo/trpc` middleware level.
+  CI). Covered: `packages/core-rbac/src/hasPermissions.ts`,
+  `packages/auth` (login rate limit), `packages/plugin-habits/src/streaks.ts`
+  (streak math over date keys, including the "today not checked in yet" edge
+  case), the `@repo/trpc` guards (`protectedProcedure` → `UNAUTHORIZED`,
+  `withPermission` → `UNAUTHORIZED` without a session and `FORBIDDEN`
+  without the exact permission), and router-level tests (with a mocked
+  `@repo/db`) for every plugin with a router: `admin-lite` (permission gate
+  + pagination), `announcements`, `habits`, `journal`, `pomodoro`, `profile`
+  (own-user scoping, email `CONFLICT`, password change incl. wrong/missing
+  hash), `tasks`. Not covered (out of scope for P2): UI components and the
+  host app.
 - **P3 ✅ fixed.** ~~No CI~~ — `.github/workflows/ci.yml` now runs
   `pnpm install --frozen-lockfile` → `prisma generate` → `pnpm typecheck` →
   `pnpm lint` → `pnpm --filter web build` (the build step is what catches

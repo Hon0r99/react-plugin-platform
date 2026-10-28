@@ -46,6 +46,18 @@ undefined)` returns `true` for any session (see `@repo/core-rbac`) — so the
 filtered by role. This is intentional: managing your own account isn't an
 RBAC-gated capability.
 
+## Tests
+
+```bash
+pnpm --filter @repo/plugin-profile test
+```
+
+`router.test.ts` mocks `@repo/db` and covers: `UNAUTHORIZED` without a
+session, `me` scoped to the session user (and never selecting
+`passwordHash`), `updateProfile` email `CONFLICT` with another user, and
+`changePassword` (new hash stored, wrong or missing current hash →
+`BAD_REQUEST`, min length 8).
+
 ## Registration
 
 Registered in `apps/web/src/core/plugins/registry.ts` (client-safe

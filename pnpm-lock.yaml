@@ -676,6 +676,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.10(@types/node@20.19.33)(vite@8.1.3(@types/node@20.19.33)(jiti@2.6.1))
 
   packages/plugin-tasks:
     dependencies:
@@ -759,6 +762,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.10(@types/node@20.19.33)(vite@8.1.3(@types/node@20.19.33)(jiti@2.6.1))
 
   packages/typescript-config: {}
 

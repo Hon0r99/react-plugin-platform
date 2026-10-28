@@ -160,8 +160,8 @@ pnpm --filter web build
 ```
 
 > `pnpm typecheck`, `pnpm lint` and `pnpm test` all run in every package
-> (test coverage is still partial — see [ROADMAP.md](ROADMAP.md), problem
-> P2). CI (`.github/workflows/ci.yml`) runs typecheck + test + lint + the web
+> (UI components and the host app have no tests yet — see
+> [Tests & CI](#tests--ci)). CI (`.github/workflows/ci.yml`) runs typecheck + test + lint + the web
 > build on every push/PR.
 
 ## Architecture
@@ -411,9 +411,10 @@ pnpm --filter @repo/plugin-habits exec vitest   # watch mode
 ```
 
 Currently covered: `core-rbac` (`hasPermissions`), `auth` (login rate
-limit), and the routers of `admin-lite`, `announcements`, `habits` (+ streak
-math), `journal`, `pomodoro`, `tasks`. Not covered: `profile`'s router, `@repo/trpc`'s
-guards, UI components, the host app (ROADMAP.md P2).
+limit), `@repo/trpc` (`protectedProcedure` / `withPermission` guards), and
+the routers of `admin-lite`, `announcements`, `habits` (+ streak math),
+`journal`, `pomodoro`, `profile`, `tasks`. Not covered: UI components, the
+host app.
 
 **CI** — [`.github/workflows/ci.yml`](.github/workflows/ci.yml), on every
 push to `main` and every pull request. Steps, in order:
