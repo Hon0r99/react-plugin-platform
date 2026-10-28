@@ -1,0 +1,37 @@
+import type { PluginManifest } from "@repo/plugin-contract";
+import { {{ pascalCase id }}Page } from "./{{ pascalCase id }}Page";
+{{#if withWidget}}
+import { {{ pascalCase id }}Widget } from "./{{ pascalCase id }}Widget";
+{{/if}}
+import { PLUGIN_ID } from "./id";
+
+export const {{ camelCase id }}Plugin: PluginManifest = {
+  id: PLUGIN_ID,
+  name: "{{ name }}",
+  version: "0.1.0",
+  nav: [{ label: "{{ name }}", href: "/{{ id }}", order: 100 }],
+  routes: [
+    {
+      path: "/{{ id }}",
+      component: {{ pascalCase id }}Page,
+{{#if permission}}
+      requiredPermissions: ["{{ permission }}"],
+{{/if}}
+    },
+  ],
+{{#if withWidget}}
+  widgets: [
+    {
+      id: "{{ id }}-widget",
+      component: {{ pascalCase id }}Widget,
+      order: 100,
+{{#if permission}}
+      requiredPermissions: ["{{ permission }}"],
+{{/if}}
+    },
+  ],
+{{/if}}
+{{#if permission}}
+  permissions: ["{{ permission }}"],
+{{/if}}
+};

@@ -1,0 +1,12 @@
+"use client";
+
+import { createTRPCReact } from "@trpc/react-query";
+import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
+import type { {{ pascalCase id }}Router } from "./router"; // type-only: router.ts never reaches the browser
+
+// The explicit annotation avoids TS2742 (see docs/PLUGINS.md, Step 4b).
+export const trpc: ReturnType<typeof createTRPCReact<{{ pascalCase id }}Router>> =
+  createTRPCReact<{{ pascalCase id }}Router>();
+
+export type RouterOutputs = inferRouterOutputs<{{ pascalCase id }}Router>;
+export type RouterInputs = inferRouterInputs<{{ pascalCase id }}Router>;

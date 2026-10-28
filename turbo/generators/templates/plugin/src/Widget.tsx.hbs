@@ -1,0 +1,30 @@
+"use client";
+
+{{#if withRouter}}
+import { trpc } from "./client";
+import { {{ pascalCase id }}Provider } from "./{{ pascalCase id }}Provider";
+
+function {{ pascalCase id }}WidgetInner() {
+  const ping = trpc.ping.useQuery();
+  return (
+    <p className="text-muted-foreground text-sm">
+      {ping.isLoading ? "Loading…" : ping.error ? ping.error.message : "Connected to the server."}
+    </p>
+  );
+}
+
+{{/if}}
+export function {{ pascalCase id }}Widget() {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 className="text-sm font-medium">{{ name }}</h2>
+{{#if withRouter}}
+      <{{ pascalCase id }}Provider>
+        <{{ pascalCase id }}WidgetInner />
+      </{{ pascalCase id }}Provider>
+{{else}}
+      <p className="text-muted-foreground text-sm">Generated widget — edit {{ pascalCase id }}Widget.tsx.</p>
+{{/if}}
+    </div>
+  );
+}

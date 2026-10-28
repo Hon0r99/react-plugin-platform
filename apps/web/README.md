@@ -87,6 +87,9 @@ Runs in CI; run it locally after adding a plugin.
 
 ## Adding a plugin to this app
 
+Use `pnpm gen plugin` from the repo root: it does all of the steps below.
+By hand:
+
 1. Add the plugin package as a dependency in this `package.json`.
 2. Import its manifest and add it to the array in
    `src/core/plugins/registry.ts`.

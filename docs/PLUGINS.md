@@ -10,6 +10,33 @@ Read [Architecture → The client/server split](../README.md#the-clientserver-sp
 first — it explains *why* plugins are structured the way described below.
 Getting that split wrong is the single most common way to break the build.
 
+## Quick start: the generator
+
+```bash
+pnpm gen plugin
+```
+
+Answers: id (kebab-case, must be unused), display name, server router?
+(y/n), dashboard widget? (y/n), permission key (empty = any signed-in
+user). It writes everything Steps 1–4 and 7–8 below describe, wires the
+plugin into the host (Step 4c + Step 6), and runs `pnpm install`. What's
+left for you: `sync-permissions` + assigning the permission to a role if
+you gave one (Step 5), and the plugin's actual feature: a Prisma model,
+real procedures instead of the sample `ping`, real UI.
+
+Non-interactive form, answers in prompt order:
+
+```bash
+pnpm gen plugin --args reading-list "Reading List" true false "reading-list.access"
+```
+
+The templates live in `turbo/generators/templates/plugin/`; the prompts
+and host patching in `turbo/generators/config.ts`. If you change a
+convention below, change the template too.
+
+The rest of this document is the manual recipe: what the generator does
+and why each piece is shaped the way it is.
+
 ## What a plugin is made of
 
 ```

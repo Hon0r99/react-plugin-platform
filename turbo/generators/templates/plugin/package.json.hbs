@@ -1,0 +1,43 @@
+{
+  "name": "@repo/plugin-{{ id }}",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/manifest.ts",
+  "types": "src/manifest.ts",
+  "exports": {
+    ".": "./src/manifest.ts"{{#if withRouter}},
+    "./router": "./src/router.ts",
+    "./client": "./src/client.ts"{{/if}}
+  },
+  "dependencies": {
+    "@repo/plugin-contract": "workspace:*",
+    "@repo/ui": "workspace:*",
+{{#if withRouter}}
+    "@repo/trpc": "workspace:*",
+    "@trpc/server": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/react-query": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "superjson": "^2.2.6",
+    "zod": "catalog:",
+{{/if}}
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/react": "catalog:",
+    "eslint": "catalog:",
+{{#if withRouter}}
+    "vitest": "catalog:",
+{{/if}}
+    "typescript": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+{{#if withRouter}}
+    "test": "vitest run",
+{{/if}}
+    "lint": "eslint ."
+  }
+}

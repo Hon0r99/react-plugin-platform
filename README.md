@@ -72,6 +72,8 @@ packages/
 docs/
   adr/                     # architecture decision records
   PLUGINS.md               # step-by-step guide to authoring a new plugin
+
+turbo/generators/          # `pnpm gen plugin` — plugin scaffolder (config.ts + templates/)
 ```
 
 Every package under `packages/*` and `apps/*` has its own `README.md` with
@@ -321,7 +323,23 @@ step-by-step version of this recipe.
 
 ## Plugins
 
-See **[docs/PLUGINS.md](docs/PLUGINS.md)** for the full guide: what a plugin
+**Fastest way to start a plugin:**
+
+```bash
+pnpm gen plugin
+```
+
+It asks for an id, a display name, whether you want a server router and a
+dashboard widget, and an optional permission key. Then it creates
+`packages/plugin-<id>` (manifest, page, `id.ts`, and optionally a router
+with a passing test, a typed client, a provider and a widget) and wires it
+into the host: `registry.ts`, `server/routers.ts`, `apps/web/package.json`,
+and `pnpm install`. Generator source: `turbo/generators/` (`turbo gen`,
+Plop under the hood). For scripts/CI, pass the answers in order:
+`pnpm gen plugin --args <id> "<Name>" <router:true|false> <widget:true|false> "<permission or empty>"`.
+
+See **[docs/PLUGINS.md](docs/PLUGINS.md)** for the full guide (what the
+generator writes and why): what a plugin
 is made of, the `PluginManifest` contract, how to add a server router safely,
 how to register a plugin, and a checklist of mistakes that have already
 broken this repo once (so you don't repeat them).
@@ -382,6 +400,7 @@ pnpm build       # turbo run build      — production build of every package
 pnpm lint        # turbo run lint
 pnpm typecheck   # turbo run typecheck
 pnpm test        # turbo run test
+pnpm gen plugin  # turbo gen plugin     — scaffold a new plugin and register it (see Plugins)
 ```
 
 Database (run from root, targets the `@repo/db` package):

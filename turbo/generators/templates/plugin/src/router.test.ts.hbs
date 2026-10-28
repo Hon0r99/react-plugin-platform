@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { TRPCError } from "@trpc/server";
+import { {{ camelCase id }}Router } from "./router";
+
+function callerFor(userId: string | null, permissions: string[] = []) {
+  return {{ camelCase id }}Router.createCaller({
+    session: userId ? { userId, roles: [], permissions } : null,
+  });
+}
+
+async function errorCode(promise: Promise<unknown>) {
+  const err = await promise.catch((e: unknown) => e);
+  expect(err).toBeInstanceOf(TRPCError);
+  return (err as TRPCError).code;
+}
+
+describe("ping", () => {
+  it("rejects a missing session with UNAUTHORIZED", async () => {
+    expect(await errorCode(callerFor(null).ping())).toBe("UNAUTHORIZED");
+  });
+{{#if permission}}
+
+  it("rejects a session without {{ permission }} with FORBIDDEN", async () => {
+    expect(await errorCode(callerFor("u1").ping())).toBe("FORBIDDEN");
+  });
+{{/if}}
+
+  it("answers with the caller's user id", async () => {
+    const res = await callerFor("u1"{{#if permission}}, ["{{ permission }}"]{{/if}}).ping();
+    expect(res.userId).toBe("u1");
+    expect(res.at).toBeInstanceOf(Date);
+  });
+});

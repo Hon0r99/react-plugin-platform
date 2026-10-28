@@ -1,0 +1,14 @@
+import { router, {{#if permission}}withPermission{{else}}protectedProcedure{{/if}} } from "@repo/trpc";
+
+/**
+ * Server-only. Mounted by the host in apps/web/src/server/routers.ts and
+ * served at /api/trpc/{{ id }} (ADR-003). Import `@repo/db` here when the
+ * plugin gets a Prisma model -- never from manifest.ts.
+ */
+export const {{ camelCase id }}Router = router({
+  ping: {{#if permission}}withPermission("{{ permission }}"){{else}}protectedProcedure{{/if}}.query(({ ctx }) => {
+    return { userId: ctx.session.userId, at: new Date() };
+  }),
+});
+
+export type {{ pascalCase id }}Router = typeof {{ camelCase id }}Router;

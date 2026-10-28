@@ -436,7 +436,24 @@ IDs use an `E` prefix (evolution) so they don't collide with `P` (problems).
 
 ### A. Platform core — highest value
 
-#### E1. Plugin generator (`pnpm gen plugin <name>`)
+#### E1. ✅ done. Plugin generator (`pnpm gen plugin`)
+
+Shipped on `turbo gen` (`@turbo/gen`, root devDependency):
+`turbo/generators/config.ts` + Handlebars templates in
+`turbo/generators/templates/plugin/`. Prompts: id (validated kebab-case,
+rejected if reserved or already used by any plugin), name, router y/n,
+widget y/n, optional permission key. Writes the package (manifest, page,
+`id.ts`; with a router also `router.ts` with a `ping` procedure, its
+vitest test, `client.ts` and a provider; optionally a widget), patches
+`registry.ts`, `server/routers.ts` and `apps/web/package.json` via Plop
+`modify` actions plus one custom action, then runs `pnpm install`.
+Verified by generating a full variant (router + widget + permission) and a
+bare one: typecheck/lint/test/`check-api-routes`/build all green, the page
+showed `Forbidden` and the API 403 until the permission was assigned, then
+the page, widget and `ping` worked; invalid/duplicate ids were rejected
+with nothing written. Both throwaway plugins were then removed.
+
+Original plan:
 
 Adding a plugin today is a manual checklist (package skeleton, manifest,
 router, tests, eslint/tsconfig, registry entry, API route folder, web
