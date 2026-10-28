@@ -21,16 +21,22 @@ src/
     login/                # sign-in page (Credentials)
     api/
       auth/[...nextauth]/route.ts        # next-auth handler
-      trpc/admin-lite/[...trpc]/route.ts   # mounts @repo/plugin-admin-lite's router
+      trpc/<plugin-id>/[...trpc]/route.ts  # one per plugin with a server router:
+                                           # admin-lite, announcements, habits, journal,
+                                           # pomodoro, profile, tasks
   core/
     plugins/
       registry.ts        # client-safe: the list of PluginManifest objects
-      resolve.ts          # resolveRoute(pathname) — looks up a route in the registry
+      resolve.ts          # resolveRoute(pathname) — segment-by-segment match, extracts :params
     auth/getSession.ts    # getServerSession(authOptions) wrapper
     rbac/Forbidden.tsx    # rendered when a session lacks a route's permissions
     shell/SidebarNav.tsx  # "use client" — builds nav from registry.ts, filtered by permissions
+    shell/PluginRouteErrorBoundary.tsx  # a crashing plugin page shows a fallback, not a 500
+    shell/WidgetErrorBoundary.tsx       # same, per dashboard widget (ROADMAP.md P10)
   server/
     context.ts             # tRPC context, loads the session server-side — shared by every plugin's route
+scripts/
+  check-api-routes.mjs     # consistency check, see below
 ```
 
 There is no merged `appRouter`: each plugin with a server API gets its own
@@ -54,6 +60,19 @@ Requires `apps/web/.env.local` with `DATABASE_URL`, `NEXTAUTH_URL`,
 `NEXTAUTH_SECRET` — see the root README's
 [Quick start](../../README.md#quick-start).
 
+## `check-api-routes`
+
+```bash
+pnpm --filter web run check-api-routes
+```
+
+Cross-checks `src/core/plugins/registry.ts`, each
+`packages/plugin-*/package.json`'s `./router` export, the
+`src/app/api/trpc/<id>` folders, the `endpoint:` string in each
+`route.ts`, and the `httpBatchLink({ url })` in each plugin's client.
+Fails if a plugin with a router has no route file, or a URL doesn't match
+(ROADMAP.md P11). Runs in CI; run it locally after adding a plugin.
+
 ## Adding a plugin to this app
 
 1. Add the plugin package as a dependency in this `package.json`.
@@ -62,6 +81,7 @@ Requires `apps/web/.env.local` with `DATABASE_URL`, `NEXTAUTH_URL`,
 3. If it has a server router, add a thin
    `src/app/api/trpc/<plugin-id>/[...trpc]/route.ts` mounting it (copy
    `admin-lite`'s route file and swap the router/plugin id).
+4. Run `pnpm --filter web run check-api-routes` to confirm the wiring.
 
 Full details, including why the manifest and the server router must stay in
 separate files: [`docs/PLUGINS.md`](../../docs/PLUGINS.md).

@@ -35,7 +35,10 @@ Every procedure uses `protectedProcedure` — any authenticated user, no
 specific permission. Every query/mutation is scoped to
 `ctx.session.userId`:
 
-- `list` — only the current user's tasks.
+- `list` — only the current user's tasks, soonest `dueDate` first, capped
+  at **200** (`take: 200`, ROADMAP.md P17). Not paginated on purpose: it
+  feeds a 3-column board where per-column pages would be awkward; the
+  ordering keeps the most relevant tasks inside the cap.
 - `create({ title, description?, dueDate? })` — always creates with
   `ownerId: ctx.session.userId`; there is no way to create a task for
   someone else (see [Assignment](#why-tasks-cant-be-assigned-to-someone-else)).
@@ -74,6 +77,15 @@ overdue ones highlighted). Reuses `TasksProvider` — a widget is just as
 self-contained as a route's page component, so it needs its own tRPC
 provider too; extracting `TasksProvider` is what lets `TasksPage` and
 `TaskSummaryWidget` share that setup instead of duplicating it.
+
+## Tests
+
+```bash
+pnpm --filter @repo/plugin-tasks test
+```
+
+`router.test.ts` covers the ownership convention (`NOT_FOUND` for another
+user's task), `list` scoping and `create`.
 
 ## Registration
 

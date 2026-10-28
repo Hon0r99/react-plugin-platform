@@ -15,6 +15,7 @@ permissions, and (optionally) a server API.
 - [Auth & RBAC](#auth--rbac)
 - [Plugins](#plugins)
 - [Common scripts](#common-scripts)
+- [Tests & CI](#tests--ci)
 - [Rules to avoid breaking the build](#rules-to-avoid-breaking-the-build)
 
 See also **[ROADMAP.md](ROADMAP.md)** — candidate plugins to build next and
@@ -39,7 +40,8 @@ apps/
       app/                 # routes: (shell)/page.tsx (dashboard), (shell)/[...slug], login, api/*
       core/
         plugins/           # registry.ts, resolve.ts — client-safe plugin wiring
-        auth/, rbac/, shell/
+        auth/, rbac/        # getSession(), <Forbidden />
+        shell/              # SidebarNav, PluginRouteErrorBoundary, WidgetErrorBoundary
       server/
         context.ts          # tRPC context (loads the session) — shared by every plugin's route
       app/api/trpc/
@@ -48,6 +50,10 @@ apps/
         tasks/[...trpc]/route.ts          # mounts @repo/plugin-tasks's router directly
         habits/[...trpc]/route.ts          # mounts @repo/plugin-habits's router directly
         pomodoro/[...trpc]/route.ts         # mounts @repo/plugin-pomodoro's router directly
+        announcements/[...trpc]/route.ts    # mounts @repo/plugin-announcements's router directly
+        journal/[...trpc]/route.ts          # mounts @repo/plugin-journal's router directly
+    scripts/
+      check-api-routes.mjs  # CI check: every plugin router has a matching api/trpc route
 
 packages/
   plugin-contract/         # the contract every plugin implements (PluginManifest)
@@ -57,10 +63,12 @@ packages/
   plugin-tasks/              # example plugin: private per-user data with its own Prisma model
   plugin-habits/              # example plugin: one-to-many child entity + server-computed aggregates
   plugin-pomodoro/             # example plugin: server-anchored live timer instead of forms
+  plugin-announcements/        # example plugin: shared data, read for everyone / write by permission
+  plugin-journal/              # example plugin: dynamic route segment (/journal/:date)
 
   core-rbac/               # hasPermissions() — permission-checking utility
   auth/                    # next-auth config (authOptions), SessionUser type
-  db/                      # Prisma client + schema (RBAC + NextAuth models)
+  db/                      # Prisma client + schema (users, RBAC, plugin models), seed, sync-permissions
   trpc/                    # tRPC primitives: router, procedure, withPermission
   ui/                      # shared component library (shadcn/ui based)
   typescript-config/       # shared tsconfig presets
@@ -124,12 +132,13 @@ Seeding creates two accounts (see [`packages/db/README.md`](packages/db/README.m
 
 | Email                 | Password | Role   | Permission-gated pages |
 |------------------------|----------|--------|-------------------------|
-| `admin@example.com`   | `admin`  | admin  | `/hello`, `/admin`      |
+| `admin@example.com`   | `admin`  | admin  | `/hello`, `/admin`, writing announcements |
 | `viewer@example.com`  | `viewer` | viewer | `/hello`                |
 
-In addition, `/` (dashboard), `/tasks`, `/habits`, `/pomodoro` and `/profile`
-are available to **any** authenticated user — those plugins gate nothing by
-permission; their data is strictly private per user instead.
+In addition, `/` (dashboard), `/tasks`, `/habits`, `/pomodoro`, `/journal`
+and `/profile` are available to **any** authenticated user — those plugins
+gate nothing by permission; their data is strictly private per user
+instead. `/announcements` is readable by everyone; only `admin` can post.
 
 ### 6. Run the dev server
 
@@ -164,14 +173,20 @@ apps/web/src/app/(shell)/[...slug]/page.tsx   (server component)
   └─ resolveRoute(pathname)                    → looks up route in plugins[]
   └─ getSession()                              → next-auth session (roles, permissions)
   └─ hasPermissions(session.permissions, route.requiredPermissions)
-  └─ renders route.component                    (the plugin's page)
+  └─ renders <route.component params={...} />  (the plugin's page, inside PluginRouteErrorBoundary)
 ```
+
+`resolveRoute()` matches segment by segment, so a route path may contain
+`:name` segments (e.g. `/journal/:date`); their values are passed to the
+component as `params` (ROADMAP.md P9, see `plugin-journal`). A crashing
+plugin page renders a fallback instead of taking down the shell (P10).
 
 ```
 apps/web/src/app/(shell)/page.tsx   ("/" — the dashboard, a server component)
   └─ plugins.flatMap(p => p.widgets ?? [])   → every registered widget
   └─ hasPermissions(session.permissions, widget.requiredPermissions)
-  └─ renders <widget.component /> for each one that passes, sorted by `order`
+  └─ renders <widget.component /> for each one that passes, sorted by `order`,
+     each inside its own WidgetErrorBoundary (one broken widget doesn't break `/`)
 ```
 
 Same idea as `nav`, one level up: a plugin optionally lists `widgets` on its
@@ -272,10 +287,15 @@ step-by-step version of this recipe.
 ## Auth & RBAC
 
 - **Auth**: `next-auth` with a single `Credentials` provider
-  (`packages/auth/src/options.ts`), JWT session strategy, Prisma adapter.
-  On sign-in, the user's roles and flattened permission keys are baked into
-  the JWT and exposed on `session.userId` / `session.roles` /
-  `session.permissions` (see `packages/auth/src/types.ts`).
+  (`packages/auth/src/options.ts`), JWT session strategy, no adapter
+  (ROADMAP.md P8). The user's roles and flattened permission keys are
+  exposed on `session.userId` / `session.roles` / `session.permissions`
+  (see `packages/auth/src/types.ts`). They are **re-read from the DB on
+  every request** (ROADMAP.md P5), so a revoked role takes effect
+  immediately, without logging out.
+- **Login rate limit**: 5 failed attempts for one email lock it for 1
+  minute (in-memory, ROADMAP.md P6). Details in
+  [`packages/auth/README.md`](packages/auth/README.md).
 - **RBAC model** (`packages/db/prisma/schema.prisma`): `User` → `UserRole` →
   `Role` → `RolePermission` → `Permission`. A `Permission` is just a string
   key, e.g. `"admin.access"`, `"hello.read"`.
@@ -286,12 +306,14 @@ step-by-step version of this recipe.
     never see links they can't open.
   - tRPC procedures: `withPermission("some.key")` from `@repo/trpc` wraps a
     `protectedProcedure` and throws `FORBIDDEN`/`UNAUTHORIZED`.
-- **Permissions are not auto-registered.** Declaring `requiredPermissions` on
-  a route, or listing keys in `PluginManifest.permissions`, does **not**
-  create rows in the database. You must add the `Permission` (and assign it
-  to a `Role`) yourself — today that happens in
-  `packages/db/prisma/seed.ts`. Forgetting this step is the most common way
-  to end up "locked out" of a new plugin page in local dev.
+- **Permission rows are created by a script, roles are assigned by hand.**
+  Declaring `requiredPermissions` on a route or calling
+  `withPermission("key")` does not create anything in the database by
+  itself. Run `pnpm --filter @repo/db run sync-permissions` to upsert a
+  `Permission` row for every key found in plugin sources (ROADMAP.md P14),
+  then assign it to a `Role` in the Admin panel or in
+  `packages/db/prisma/seed.ts`. Forgetting either step is the most common
+  way to end up "locked out" of a new plugin page in local dev.
 
 ## Plugins
 
@@ -335,6 +357,16 @@ Existing plugins as reference implementations:
   mid-session doesn't reset it) that auto-transitions between `WORK` and
   `BREAK` phases via its `complete` procedure, which re-checks the deadline
   server-side rather than trusting the client's claim that time is up.
+- [`packages/plugin-announcements`](packages/plugin-announcements) —
+  announcements (`/announcements`) plus a dashboard widget. The first plugin
+  with **shared** data and an asymmetric permission model: `list` is open to
+  any authenticated user, `create`/`update`/`delete` need
+  `announcements.manage`. The page hides write controls for non-managers,
+  but the router is the real gate.
+- [`packages/plugin-journal`](packages/plugin-journal) — a private daily
+  journal: a list page (`/journal`) and a per-date page
+  (`/journal/:date`). The reference for **dynamic route segments** and for
+  offset pagination (`{ page }` → `{ items, totalCount, page, pageSize }`).
 
 ## Common scripts
 
@@ -356,7 +388,47 @@ pnpm --filter @repo/db prisma migrate dev --name <name>
 pnpm --filter @repo/db prisma migrate deploy   # production
 pnpm --filter @repo/db prisma db seed
 pnpm --filter @repo/db prisma studio
+pnpm --filter @repo/db run sync-permissions     # upsert Permission rows for keys used in plugins
 ```
+
+Checks (also run in CI):
+
+```bash
+pnpm --filter web run check-api-routes   # every plugin ./router has a matching api/trpc/<id> route
+```
+
+## Tests & CI
+
+Tests use **vitest** (version pinned in the pnpm catalog). They live next to
+the code as `src/*.test.ts`. Routers are tested by mocking `@repo/db` and
+calling procedures through `createCaller` with a fake session — see any
+`router.test.ts` for the pattern. No test needs a running database.
+
+```bash
+pnpm test                                   # every package
+pnpm --filter @repo/plugin-habits test      # one package
+pnpm --filter @repo/plugin-habits exec vitest   # watch mode
+```
+
+Currently covered: `core-rbac` (`hasPermissions`), `auth` (login rate
+limit), and the routers of `admin-lite`, `announcements`, `habits` (+ streak
+math), `journal`, `pomodoro`, `tasks`. Not covered: `profile`'s router, `@repo/trpc`'s
+guards, UI components, the host app (ROADMAP.md P2).
+
+**CI** — [`.github/workflows/ci.yml`](.github/workflows/ci.yml), on every
+push to `main` and every pull request. Steps, in order:
+
+1. `pnpm install --frozen-lockfile`
+2. `prisma generate`
+3. `pnpm typecheck`
+4. `pnpm test`
+5. `pnpm --filter web run check-api-routes`
+6. `pnpm lint`
+7. `pnpm --filter web build`
+
+CI uses dummy `DATABASE_URL` / `NEXTAUTH_*` values; nothing connects to a
+real database. To reproduce CI locally, run the same commands from the repo
+root.
 
 ## Rules to avoid breaking the build
 

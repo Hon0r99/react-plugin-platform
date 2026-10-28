@@ -55,7 +55,10 @@ Three sub-routers, each procedure guarded with `withPermission(...)`:
 - `users` — `list`, `get`, `create`, `assignRole`, `removeRole`,
   `resetPassword` (requires `admin.access` for reads, `admin.users.manage`
   for mutations). `removeRole` refuses to let a user remove their own
-  `admin` role.
+  `admin` role. `list` is paginated: `{ page }` in (1-indexed, optional, default 1), `{ items, totalCount,
+  page, pageSize }` out, `pageSize` 20 (ROADMAP.md P17);
+  `UsersTab` has Prev/Next controls. Passwords are hashed with
+  `BCRYPT_COST` from `@repo/db`.
 - `roles` — `list`, `create`, `update`, `delete`, `assignPermission`,
   `removePermission` (requires `admin.access` / `admin.roles.manage`).
   `delete` refuses to delete a role that still has users assigned.
@@ -79,8 +82,21 @@ this plugin.
 
 `admin.access`, `admin.users.manage`, `admin.roles.manage`,
 `admin.permissions.manage` — all seeded in `packages/db/prisma/seed.ts` and
-assigned to the `admin` role. If you add a feature gated by a new key, add
-it to the seed too (see [`docs/PLUGINS.md`](../../docs/PLUGINS.md#step-5--register-the-plugins-permissions)).
+assigned to the `admin` role. If you add a feature gated by a new key, run
+`pnpm --filter @repo/db run sync-permissions` to create the `Permission`
+row, then assign it to a role here in the panel or in the seed (see
+[`docs/PLUGINS.md`](../../docs/PLUGINS.md#step-5--register-the-plugins-permissions)).
+
+Role/permission changes made here apply to affected users on their next
+request — sessions re-read permissions from the DB (ROADMAP.md P5).
+
+## Tests
+
+```bash
+pnpm --filter @repo/plugin-admin-lite test
+```
+
+`router.test.ts` currently covers `users.list` pagination only.
 
 ## Registration
 

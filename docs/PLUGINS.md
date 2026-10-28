@@ -20,6 +20,7 @@ packages/my-plugin/
     MyPage.tsx            # the page(s) rendered for the plugin's route(s). "use client" if needed.
     router.ts             # OPTIONAL: tRPC router with DB access. Server-only.
     client.ts             # OPTIONAL: typed tRPC React client for router.ts. Client-safe.
+    router.test.ts        # OPTIONAL but expected with a router: vitest tests (Step 8).
 ```
 
 A plugin needs **at minimum** a `manifest.ts` exporting a `PluginManifest`
@@ -330,19 +331,72 @@ from. If the widget should only show for some users, set
 `requiredPermissions` on the widget itself (there's no route to infer it
 from, unlike `PluginRoute`).
 
+## Step 8 — test the router
+
+Every plugin with a server router should have `src/router.test.ts`. Tests
+use vitest, mock `@repo/db`, and call procedures through `createCaller`
+with a fake session — no database needed. Add to `package.json`:
+
+```json
+{
+  "devDependencies": { "vitest": "catalog:" },
+  "scripts": { "test": "vitest run" }
+}
+```
+
+```ts
+// src/router.test.ts
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { myRouter } from "./router";
+
+// vi.mock is hoisted above imports, so its factory may only use vi.hoisted() values.
+const { db } = vi.hoisted(() => ({
+  db: { thing: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() } },
+}));
+vi.mock("@repo/db", () => ({ db }));
+
+const callerFor = (userId: string, permissions: string[] = []) =>
+  myRouter.createCaller({ session: { userId, roles: [], permissions } });
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("list", () => {
+  it("only queries the caller's rows", async () => {
+    db.thing.findMany.mockResolvedValue([]);
+    await callerFor("u1").list();
+    expect(db.thing.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ ownerId: "u1" }) }),
+    );
+  });
+});
+```
+
+What to cover, at minimum: scoping to `ctx.session.userId` for private
+data, `NOT_FOUND` for another user's id, `FORBIDDEN` without the required
+permission for `withPermission` procedures, and any rule the router
+enforces itself (dates, deadlines, limits). `plugin-tasks` and
+`plugin-announcements` have short tests to copy from.
+
+```bash
+pnpm --filter @repo/plugin-my-plugin test
+```
+
 ## Verifying a new plugin end-to-end
 
 1. `pnpm install` (new workspace deps).
-2. `pnpm --filter @repo/db prisma db seed` (if you added permissions).
-3. `pnpm typecheck` — catches type errors, but **not** the client/server
+2. If you added permissions: `pnpm --filter @repo/db run sync-permissions`,
+   then assign them to a role (Admin panel or `seed.ts` + `prisma db seed`).
+3. If the plugin has a server router: `pnpm --filter web run check-api-routes`
+   and `pnpm --filter @repo/plugin-my-plugin test`.
+4. `pnpm typecheck` — catches type errors, but **not** the client/server
    bundling mistake (rule below).
-4. `pnpm --filter web build` — this is what actually catches a server-only
+5. `pnpm --filter web build` — this is what actually catches a server-only
    import leaking into `manifest.ts`. If it fails with
    `Module not found: Can't resolve 'net'` (or `'tls'`, `'fs'`, etc.), you
    imported server-only code *as a value* from a file on the client bundle's
    import graph — almost always `manifest.ts` importing `router.ts` directly
    instead of `client.ts` importing it with `import type`.
-5. `pnpm dev`, log in as a user with the new permission, confirm the nav
+6. `pnpm dev`, log in as a user with the new permission, confirm the nav
    item appears and the route renders. Log in as a user without it, confirm
    the nav item is hidden and the route shows the `Forbidden` page. If the
    plugin has a server API, exercise a query/mutation from its page and

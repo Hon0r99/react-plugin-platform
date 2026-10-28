@@ -46,7 +46,11 @@ Every procedure is `protectedProcedure`, scoped to `ctx.session.userId` —
 same private-per-user model as `plugin-tasks` and `plugin-habits`, no
 permission required:
 
-- `list` — all of the caller's entries, newest date first.
+- `list({ page? })` — the caller's entries, newest date first, paginated:
+  `{ page }` in (1-indexed, optional, default 1), `{ items, totalCount,
+  page, pageSize }` out, `pageSize` 20 (ROADMAP.md P17).
+  `JournalListPage` has Prev/Next controls. Same convention as
+  `plugin-admin-lite`'s `users.list` — copy it for new flat lists.
 - `byDate({ date })` — returns the entry for that date, or `null` if none
   exists yet. Deliberately **not** `NOT_FOUND`: most dates have no entry,
   so that's the normal state, not an error — the detail page shows a
@@ -64,6 +68,15 @@ permission required:
 Shows a preview of today's entry (client-computed `todayKey()`) or a
 "write today's entry" prompt, linking to `/journal/<today>`. Reuses
 `JournalProvider` like the two route pages.
+
+## Tests
+
+```bash
+pnpm --filter @repo/plugin-journal test
+```
+
+`router.test.ts` covers `list` (pagination, scoping), `byDate`, `save` and
+`delete`.
 
 ## Registration
 

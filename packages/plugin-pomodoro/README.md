@@ -16,6 +16,8 @@ src/
   client.ts                  # Typed tRPC React client for router.ts. Client-safe.
   PomodoroProvider.tsx          # QueryClient + trpc.Provider bootstrap
   PomodoroPage.tsx                # /pomodoro route: countdown, progress bar, start/stop
+  localDay.ts                      # Client-only: start of the browser's local day.
+  router.test.ts                    # vitest
 ```
 
 Same per-plugin endpoint pattern as the other plugins with a server API —
@@ -46,8 +48,10 @@ out here specifically — this plugin's whole point is to get that right.
 
 Every procedure uses `protectedProcedure`, scoped to `ctx.session.userId`:
 
-- `status` — the current active session (`completedAt: null`), if any, plus
-  `completedToday` (count of completed `WORK` sessions since UTC midnight).
+- `status({ dayStart })` — the current active session (`completedAt:
+  null`), if any, plus `completedToday`: the count of completed `WORK`
+  sessions with `completedAt` in `[dayStart, dayStart + 24h)`. `dayStart` is
+  required and comes from the client (see below).
 - `start` — always starts a `WORK` session (a Pomodoro always begins with
   focus time; breaks only ever happen via `complete`'s auto-transition).
   Throws `CONFLICT` if a session is already active — only one at a time.
@@ -62,6 +66,14 @@ Every procedure uses `protectedProcedure`, scoped to `ctx.session.userId`:
   Doesn't count toward "completed today" and does **not** auto-start the
   next phase — the user has to hit "Start" again.
 
+### Whose "today"?
+
+The router never computes "today" from its own clock (ROADMAP.md P16).
+The client passes `dayStart = startOfLocalDay()` from `localDay.ts` — the
+start of the user's **local** calendar day as a real instant — so
+"completed today" resets at the user's midnight, not at UTC midnight or the
+server's midnight.
+
 ## UI (`PomodoroPage` / `Timer`)
 
 A single `useEffect` drives the countdown: it computes `plannedEnd` once
@@ -71,6 +83,17 @@ per active-session id, then ticks every 250ms comparing against
 up the new phase. `status` also polls every 5s as a safety net — mostly for
 multi-tab correctness (finishing a session in one tab reflects in another
 within 5s) rather than because the tick logic needs it.
+
+## Tests
+
+```bash
+pnpm --filter @repo/plugin-pomodoro test
+```
+
+`router.test.ts` covers `status` (uses `dayStart`, not the server clock),
+the one-active-session rule, the server-side deadline check in `complete`,
+the WORK → BREAK → WORK auto-transition, and `NOT_FOUND` for another
+user's session.
 
 ## Registration
 

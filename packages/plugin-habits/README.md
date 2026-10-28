@@ -13,7 +13,9 @@ src/
   manifest.ts           # PluginManifest — nav + route. No requiredPermissions.
   router.ts               # tRPC router (list/create/update/delete/toggleCheckin). Server-only.
   client.ts                # Typed tRPC React client for router.ts. Client-safe.
-  streaks.ts                 # Pure date/streak helpers — no framework or db dependency.
+  streaks.ts                 # Pure UTC date-key/streak helpers — shared by router and client.
+  localDate.ts               # Client-only: "what day is it" in the browser's timezone.
+  router.test.ts / streaks.test.ts  # vitest
   HabitsProvider.tsx           # QueryClient + trpc.Provider bootstrap
   HabitsPage.tsx                 # /habits route: list of habits, create/edit/delete
   HeatmapGrid.tsx                 # 12-week × 7-day clickable grid for one habit
@@ -37,28 +39,47 @@ with the same `requireOwnHabit` → `NOT_FOUND` pattern as `plugin-tasks`'s
 `requireOwnTask` (see its README for why `NOT_FOUND` rather than
 `FORBIDDEN`).
 
-- `list` — for each of the user's habits, returns `checkinDates` (an array
-  of `"YYYY-MM-DD"` strings, easy to look up from the client) plus
-  server-computed `currentStreak` and `bestStreak`.
+- `list({ today, days? })` — for each of the user's habits, returns
+  `checkinDates` (an array of `"YYYY-MM-DD"` strings, easy to look up from
+  the client) plus server-computed `currentStreak` and `bestStreak`.
+  `today` is required and comes from the client (see
+  [Whose "today"?](#whose-today) below). Only checkins from the last
+  `days` days are loaded (default and max: 86 — the 84-day heatmap plus
+  slack, ROADMAP.md P17), so `bestStreak` is the best streak **within that
+  window**, not all-time.
 - `create` / `update` / `delete` — the usual pattern.
-- `toggleCheckin({ habitId, date })` — creates the checkin if it doesn't
-  exist, deletes it if it does. Rejects a `date` in the future
+- `toggleCheckin({ habitId, date, today })` — creates the checkin if it
+  doesn't exist, deletes it if it does. Rejects `date > today`
   (`BAD_REQUEST`) — you can't pre-mark tomorrow. Backfilling *past* days is
   allowed (clicking any past cell in the heatmap toggles it), there's no
   restriction to "today only".
 
 ### Streak calculation (`streaks.ts`)
 
-Pure functions, no `db`/`trpc` import, so they're easy to reason about (and
-could be unit tested independently, unlike the router itself):
+Pure functions, no `db`/`trpc` import, covered by `streaks.test.ts`:
 
 - Dates are compared as `"YYYY-MM-DD"` string keys in UTC
   (`toDateKey`/`dateKeyToDate`), not `Date` object arithmetic — avoids
   local-timezone off-by-one bugs when comparing days.
-- `computeStreaks(dates)` returns `{ current, best }`: `best` scans all
-  checkins for the longest run of consecutive days ever; `current` counts
-  backwards from today, but if today has no checkin yet, starts from
-  yesterday instead — a streak isn't broken until the day actually ends.
+- `computeStreaks(dates, today)` returns `{ current, best }`: `best` scans
+  the given checkins for the longest run of consecutive days; `current`
+  counts backwards from `today`, but if `today` has no checkin yet, starts
+  from yesterday instead — a streak isn't broken until the day actually
+  ends. It never calls `new Date()` itself; `today` is always an argument.
+
+### Whose "today"?
+
+The server never asks its own clock what day it is (ROADMAP.md P16). The
+client computes `today` with `todayLocalKey()` from `localDate.ts` — the
+browser's **local** calendar date — and passes it to both `list` and
+`toggleCheckin`. `HeatmapGrid` builds its 12-week grid from the same
+`today`, so the grid, the streaks and the "no future checkins" rule all
+agree with what the user sees, whatever the server's timezone.
+
+`localDate.ts` (local time, browser only) and `streaks.ts`'s
+`toDateKey`/`addDays`/`dateKeyToDate` (UTC, shared) are deliberately
+separate: the first answers "what day is it for this person", the second
+does calendar math on a date key that was already decided.
 
 ## UI (`HeatmapGrid`)
 
@@ -67,6 +88,16 @@ A different visual pattern from `plugin-tasks`'s status columns or
 per day, colored by whether that day has a checkin. Each cell is its own
 `toggleCheckin` mutation — clicking one only invalidates and refetches
 `list`, there's no separate "save" step.
+
+## Tests
+
+```bash
+pnpm --filter @repo/plugin-habits test
+```
+
+`streaks.test.ts` covers the streak math; `router.test.ts` covers the
+router (ownership checks, future-date rejection, `today` handling,
+the 86-day history window).
 
 ## Registration
 
