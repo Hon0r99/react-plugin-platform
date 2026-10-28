@@ -1,7 +1,9 @@
 # Roadmap: plugin ideas & known problems
 
-This document collects (a) candidate plugins to build next and (b) every
-known problem in the project as of 2026-07-04. Each plugin idea is chosen to
+This document collects (a) candidate plugins to build next, (b) every
+known problem in the project as of 2026-07-04, and (c) platform-level
+evolution ideas (added 2026-10-28) — work on the host and contract itself
+rather than another leaf plugin. Each plugin idea is chosen to
 exercise a **pattern the existing plugins don't cover yet** — the platform's
 value is proven by the variety of plugin shapes it can host, not by the
 number of CRUD screens.
@@ -411,3 +413,161 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   `appRouter` was removed by ADR-002~~ — fixed.
 - ~~README presented `pnpm typecheck` as a verification step without noting
   it currently runs 0 tasks~~ — a warning box now points at P1.
+
+---
+
+## Part 3 — Platform evolution
+
+Part 1 grows the platform *sideways* (more plugin shapes). This part grows
+it *up*: today the platform is fully static — every plugin is hard-wired in
+three places (`apps/web/package.json`, `apps/web/src/core/plugins/registry.ts`,
+and its own `apps/web/src/app/api/trpc/<id>/[...trpc]/route.ts`), and the
+host knows nothing about plugins at runtime. The items below turn "a
+Next.js app with plugin folders" into an actual plugin platform, then add
+the backend, quality and production skills the codebase doesn't exercise
+yet.
+
+IDs use an `E` prefix (evolution) so they don't collide with `P` (problems).
+
+### A. Platform core — highest value
+
+#### E1. Plugin generator (`pnpm gen plugin <name>`)
+
+Adding a plugin today is a manual checklist (package skeleton, manifest,
+router, tests, eslint/tsconfig, registry entry, API route folder, web
+dependency, `sync-permissions`). Automate it with `turbo gen` (Plop-based)
+or a small custom CLI.
+
+- **Output**: `packages/plugin-<name>` with manifest, optional router,
+  a router test, README; registry + `apps/web/package.json` patched.
+- **Learn**: dev tooling, codegen/templates, AST-safe file patching.
+- **Effort**: small. Pairs naturally with E2 (fewer files to generate).
+
+#### E2. One dynamic tRPC endpoint instead of a folder per plugin
+
+Replace the N `api/trpc/<id>/[...trpc]/route.ts` files with a single
+`api/trpc/[plugin]/[...trpc]/route.ts` that looks up the router in a
+server-only router registry (`id → router`) and 404s for unknown ids.
+
+- **Why**: removes the whole bug class P11 guards against; the
+  `check-api-routes` script shrinks to "every manifest with a router has a
+  registry entry" or disappears.
+- **Deliverable**: ADR-003 (supersedes the routing part of ADR-002 — still
+  one router per plugin, just one route file).
+- **Effort**: small-medium.
+
+#### E3. Runtime enable/disable of plugins
+
+A `PluginInstallation { pluginId, enabled, enabledForRoleIds? }` table
+managed from `admin-lite`. The host filters `plugins` by it (nav, routes,
+widgets) and the E2 endpoint refuses calls to disabled plugins.
+
+- **Why**: first time the host has a plugin *lifecycle* (installed /
+  enabled / disabled) instead of a compile-time list. Turning a plugin off
+  must not require a deploy.
+- **Edge cases worth deciding explicitly**: is a disabled plugin's data
+  kept? what happens to an open page when its plugin is disabled?
+- **Effort**: medium.
+
+#### E4. Schema-driven plugin settings
+
+A plugin declares `settings: z.object({...})` in its manifest; the host
+stores values (`PluginSetting { pluginId, scope: "global" | userId, json }`)
+and auto-renders a settings form from the schema. Examples: pomodoro
+durations, habits week start, tasks default column.
+
+- **Learn**: contract design — what goes into the manifest, validation
+  on read (stored JSON may predate a schema change), schema migrations.
+- **Effort**: medium.
+
+#### E5. Plugin-to-plugin communication
+
+Plugins must cooperate without importing each other.
+
+- **Event bus**: a typed `emit("tasks.completed", payload)` /
+  `on(...)` provided by `@repo/trpc` (server-side, in-process to start).
+  Demo: completing a task tagged with a habit checks in that habit.
+- **Slots / extension points**: a plugin declares a slot
+  (`"profile.sections"`), others contribute components to it.
+- **Dependencies**: `dependsOn: { "tasks": "^1.0.0" }` in the manifest,
+  checked by the host at startup (semver).
+- **Learn**: the central problem of plugin architectures — coupling
+  without dependencies; event naming/versioning; failure isolation (a
+  throwing listener must not break the emitter).
+- **Effort**: medium-large. Write an ADR first.
+
+#### E6. Externally loaded plugins (final boss)
+
+Load a plugin at runtime from a separately built and deployed bundle
+(Module Federation or remote ESM + import maps), optionally isolated in a
+sandboxed iframe with a `postMessage` API. This is how VS Code, Grafana
+and Backstage work.
+
+- **Hard questions**: shared React instance, contract versioning across
+  deploys, trust and sandboxing of third-party code, server-side code for
+  external plugins.
+- **Effort**: large. Only after E2–E5.
+
+### B. Deeper RBAC
+
+#### E7. Resource-level permissions (sharing)
+
+Today permissions are global (`notes.read`). Add per-record grants —
+"share this note/board with user X, read-only" — a ReBAC model in the
+spirit of Google Zanzibar: `Grant { resourceType, resourceId, subjectId,
+relation }` plus a `can(user, relation, resource)` helper in
+`@repo/core-rbac`.
+
+- **Effort**: medium-large. `plugin-notes` (Part 1 #8) is a good host.
+
+#### E8. Multi-tenancy (workspaces)
+
+Organizations/workspaces with membership, roles scoped per workspace, and
+data isolation (every owner-scoped query also scoped by `workspaceId`).
+
+- **Effort**: large; touches every router. Worth an ADR on isolation
+  strategy (column vs schema vs database per tenant).
+
+### C. Backend capabilities not exercised yet
+
+- **E9. Realtime** — tRPC subscriptions over SSE/WebSocket. Candidates: a
+  notifications plugin, live announcements, collaborative kanban (Part 1
+  #10). Medium.
+- **E10. Background jobs** — a queue (pg-boss keeps it on Postgres; BullMQ
+  needs Redis) plus scheduled jobs: habit reminders, weekly email digest.
+  Medium.
+- **E11. Shared rate-limit store** — move the P6 limiter to Redis so it
+  survives restarts and works across instances; also add per-IP limiting.
+  Small once Redis exists.
+
+### D. Quality
+
+- **E12. E2E tests with Playwright** — UI and the host have no tests at all
+  (see P2). Start with login → permission-filtered nav → one plugin flow,
+  run in CI. Medium.
+- **E13. Integration tests against real Postgres** — testcontainers instead
+  of the mocked `@repo/db`, at least for the trickiest routers (unique
+  constraints, pagination). Medium.
+- **E14. Bundle hygiene** — lazy-load plugin routes/widgets, run a bundle
+  analyzer, and verify a user without access to a plugin doesn't download
+  its code. Small-medium.
+
+### E. Production
+
+- **E15. Docker image + deploy** (Fly.io / Railway) with a public demo
+  link in the README. Small-medium.
+- **E16. Observability** — structured logging, Sentry, OpenTelemetry
+  traces for tRPC calls, a health-check endpoint. Medium.
+- **E17. OAuth (GitHub) and 2FA** — re-adds an adapter (see P8) for a
+  real reason. Medium.
+
+### Suggested order
+
+1. **E1 + E2** — quick, removes manual toil and a bug class.
+2. **E3 + E4** — the platform gains a runtime plugin lifecycle.
+3. **E5** — plugins start cooperating.
+4. **E12 + E15** — tests on the real UI and a live demo.
+5. **E6** — when ready for a serious challenge.
+
+B–E items fit in between as interest dictates; E7 pairs well with
+`plugin-notes`, E9 with `plugin-kanban`.
