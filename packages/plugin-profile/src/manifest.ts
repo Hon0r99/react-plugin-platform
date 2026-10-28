@@ -1,8 +1,9 @@
 import type { PluginManifest } from "@repo/plugin-contract";
 import { ProfilePage } from "./ProfilePage";
+import { PLUGIN_ID } from "./id";
 
 export const profilePlugin: PluginManifest = {
-  id: "profile",
+  id: PLUGIN_ID,
   name: "Profile",
   version: "1.0.0",
   nav: [{ label: "Profile", href: "/profile", order: 100 }],

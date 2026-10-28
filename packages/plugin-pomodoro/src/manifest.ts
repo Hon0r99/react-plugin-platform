@@ -1,8 +1,9 @@
 import type { PluginManifest } from "@repo/plugin-contract";
 import { PomodoroPage } from "./PomodoroPage";
+import { PLUGIN_ID } from "./id";
 
 export const pomodoroPlugin: PluginManifest = {
-  id: "pomodoro",
+  id: PLUGIN_ID,
   name: "Pomodoro",
   version: "1.0.0",
   nav: [{ label: "Pomodoro", href: "/pomodoro", order: 25 }],

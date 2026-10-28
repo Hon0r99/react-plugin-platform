@@ -2,9 +2,10 @@ import type { PluginManifest } from "@repo/plugin-contract";
 import { JournalListPage } from "./JournalListPage";
 import { JournalEntryPage } from "./JournalEntryPage";
 import { JournalTodayWidget } from "./JournalTodayWidget";
+import { PLUGIN_ID } from "./id";
 
 export const journalPlugin: PluginManifest = {
-  id: "journal",
+  id: PLUGIN_ID,
   name: "Journal",
   version: "1.0.0",
   nav: [{ label: "Journal", href: "/journal", order: 30 }],

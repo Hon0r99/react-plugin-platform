@@ -6,6 +6,8 @@ import { httpBatchLink } from "@trpc/client";
 import superjson from "superjson";
 
 import { trpc } from "./client";
+import { pluginTrpcUrl } from "@repo/plugin-contract";
+import { PLUGIN_ID } from "./id";
 
 /**
  * Shared by TasksPage and TaskSummaryWidget — each mounts its own instance
@@ -16,7 +18,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
   const [trpcClient] = useState(() =>
     trpc.createClient({
-      links: [httpBatchLink({ url: "/api/trpc/tasks", transformer: superjson })],
+      links: [httpBatchLink({ url: pluginTrpcUrl(PLUGIN_ID), transformer: superjson })],
     })
   );
 

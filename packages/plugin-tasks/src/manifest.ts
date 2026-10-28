@@ -1,9 +1,10 @@
 import type { PluginManifest } from "@repo/plugin-contract";
 import { TasksPage } from "./TasksPage";
 import { TaskSummaryWidget } from "./TaskSummaryWidget";
+import { PLUGIN_ID } from "./id";
 
 export const tasksPlugin: PluginManifest = {
-  id: "tasks",
+  id: PLUGIN_ID,
   name: "Tasks",
   version: "1.0.0",
   nav: [{ label: "Tasks", href: "/tasks", order: 20 }],

@@ -20,6 +20,8 @@ import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 
 import { trpc, type RouterOutputs } from "./client";
+import { pluginTrpcUrl } from "@repo/plugin-contract";
+import { PLUGIN_ID } from "./id";
 
 export function ProfilePage() {
   const [queryClient] = useState(() => new QueryClient());
@@ -27,7 +29,7 @@ export function ProfilePage() {
     trpc.createClient({
       links: [
         httpBatchLink({
-          url: "/api/trpc/profile",
+          url: pluginTrpcUrl(PLUGIN_ID),
           transformer: superjson,
         }),
       ],

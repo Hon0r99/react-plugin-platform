@@ -11,6 +11,8 @@ import { trpc } from "./client";
 import { UsersTab } from "./components/UsersTab";
 import { RolesTab } from "./components/RolesTab";
 import { PermissionsTab } from "./components/PermissionsTab";
+import { pluginTrpcUrl } from "@repo/plugin-contract";
+import { PLUGIN_ID } from "./id";
 
 export function AdminPage() {
   const [queryClient] = useState(() => new QueryClient());
@@ -18,7 +20,7 @@ export function AdminPage() {
     trpc.createClient({
       links: [
         httpBatchLink({
-          url: "/api/trpc/admin-lite",
+          url: pluginTrpcUrl(PLUGIN_ID),
           transformer: superjson,
         }),
       ],

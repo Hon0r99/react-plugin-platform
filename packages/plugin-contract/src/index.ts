@@ -60,3 +60,13 @@ export type PluginManifest = {
   widgets?: DashboardWidget[];
   permissions?: Permission[];
 };
+/**
+ * URL of a plugin's tRPC endpoint. The host serves every plugin router from
+ * one dynamic route, `apps/web/src/app/api/trpc/[plugin]/[...trpc]`, keyed
+ * by the plugin's manifest `id` (see ADR-003). Plugins pass their own
+ * `PLUGIN_ID` here instead of hardcoding the string, so the client URL and
+ * the manifest id can't drift apart.
+ */
+export function pluginTrpcUrl(pluginId: string): `/api/trpc/${string}` {
+  return `/api/trpc/${pluginId}`;
+}
