@@ -16,6 +16,7 @@ Getting that split wrong is the single most common way to break the build.
 packages/my-plugin/
   package.json          # exports map: "." (client-safe) + "./router" + "./client" (server API, optional)
   src/
+    id.ts                # export const PLUGIN_ID = "my-plugin" — the one copy of the id string.
     manifest.ts          # PluginManifest — nav, routes, permissions. Client-safe.
     MyPage.tsx            # the page(s) rendered for the plugin's route(s). "use client" if needed.
     router.ts             # OPTIONAL: tRPC router with DB access. Server-only.
@@ -77,13 +78,22 @@ export function MyPage() {
 
 ## Step 3 — write the manifest (client-safe only)
 
+Keep the id in its own file, so the manifest and the tRPC client (Step 4b)
+read the same constant instead of two copies of a string:
+
+```ts
+// packages/my-plugin/src/id.ts
+export const PLUGIN_ID = "my-plugin";
+```
+
 ```ts
 // packages/my-plugin/src/manifest.ts
 import type { PluginManifest } from "@repo/plugin-contract";
 import { MyPage } from "./MyPage";
+import { PLUGIN_ID } from "./id";
 
 export const myPlugin: PluginManifest = {
-  id: "my-plugin",
+  id: PLUGIN_ID,
   name: "My Plugin",
   version: "1.0.0",
   nav: [{ label: "My Plugin", href: "/my-plugin", order: 20 }],
@@ -109,7 +119,7 @@ with a `Module not found` error for `net`/`tls`/etc.
 
 | Field                    | Type              | Required | Notes                                                    |
 |---------------------------|-------------------|----------|-----------------------------------------------------------|
-| `id`                       | `string`           | yes      | Unique. By convention also the URL segment of the plugin's own tRPC endpoint (`/api/trpc/<id>`), if it has a server router — there is no merged `appRouter` (see ADR-002). |
+| `id`                       | `string`           | yes      | Unique. Also the URL segment of the plugin's own tRPC endpoint (`/api/trpc/<id>`, built with `pluginTrpcUrl(id)`), if it has a server router — see ADR-002 / ADR-003. Define it once as `PLUGIN_ID` in `src/id.ts`. |
 | `name`                     | `string`           | yes      | Display name (not currently rendered anywhere, informational). |
 | `version`                  | `string`           | yes      | Informational only, not enforced/compared anywhere yet.  |
 | `nav`                      | `NavItem[]`        | yes      | `{ label, href, order? }`. Rendered in the sidebar, filtered by permissions. |
@@ -120,12 +130,13 @@ with a `Module not found` error for `net`/`tls`/etc.
 enum/registry enforcing uniqueness across plugins — pick a namespaced key
 (`"<plugin-id>.<action>"`) to avoid collisions.
 
-## Step 4 (optional) — add a server router, client, and API route
+## Step 4 (optional) — add a server router and client
 
 Only needed if the plugin has its own API/DB logic. There is **no shared
 merged `appRouter`** in this repo — a plugin that needs a server API owns
 three things end to end: its router, its typed client, and its own API
-endpoint. See
+endpoint (`/api/trpc/<plugin-id>`, served by one shared dynamic route in the
+host — no route file per plugin, see ADR-003). See
 [Architecture → why each plugin gets its own endpoint](../README.md#why-each-plugin-gets-its-own-trpc-endpoint-and-client-not-one-merged-approuter)
 for the reasoning (short version: a plugin can never depend on `apps/web`,
 even for types, without creating a circular workspace dependency).
@@ -195,13 +206,16 @@ import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink } from "@trpc/client";
 import superjson from "superjson";
+import { pluginTrpcUrl } from "@repo/plugin-contract";
 import { trpc } from "./client";
+import { PLUGIN_ID } from "./id";
 
 export function MyPage() {
   const [queryClient] = useState(() => new QueryClient());
   const [trpcClient] = useState(() =>
     trpc.createClient({
-      links: [httpBatchLink({ url: "/api/trpc/my-plugin", transformer: superjson })],
+      // "/api/trpc/my-plugin" — never hardcode it; check-api-routes fails on a literal.
+      links: [httpBatchLink({ url: pluginTrpcUrl(PLUGIN_ID), transformer: superjson })],
     })
   );
 
@@ -220,28 +234,27 @@ function MyPageInner() {
 }
 ```
 
-### 4c. The API route (host, server-only, thin)
+### 4c. Mount the router in the host (server-only, one line)
+
+There is no per-plugin route file. The host's single dynamic route
+(`apps/web/src/app/api/trpc/[plugin]/[...trpc]/route.ts`) looks routers up
+by manifest id in a server-only registry. Add your plugin there:
 
 ```ts
-// apps/web/src/app/api/trpc/my-plugin/[...trpc]/route.ts
-import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+// apps/web/src/server/routers.ts
+import { myPlugin } from "@repo/my-plugin";
 import { myPluginRouter } from "@repo/my-plugin/router";
-import { createContext } from "@/server/context";
 
-const handler = (req: Request) =>
-  fetchRequestHandler({
-    endpoint: "/api/trpc/my-plugin",
-    req,
-    router: myPluginRouter,
-    createContext,
-  });
-
-export { handler as GET, handler as POST };
+const entries: [PluginManifest, AnyRouter][] = [
+  // ...
+  [myPlugin, myPluginRouter], // one entry per line — check-api-routes parses this
+];
 ```
 
-The URL segment (`my-plugin`) in the route's folder path must exactly match
-the `url` your client's `httpBatchLink` points at. That's the only place
-host and plugin need to agree on a string.
+The key is `myPlugin.id`, so it can't drift from the URL your client builds
+with `pluginTrpcUrl(PLUGIN_ID)`. Don't create a folder under
+`apps/web/src/app/api/trpc/` — it would shadow the dynamic route, and
+`check-api-routes` rejects it.
 
 ## Step 5 — register the plugin's permissions
 
@@ -280,8 +293,9 @@ export const plugins: PluginManifest[] = [adminLitePlugin, helloPlugin, myPlugin
 And add `"@repo/my-plugin": "workspace:*"` to `apps/web/package.json`
 dependencies, then `pnpm install`.
 
-If the plugin has a server router, also add the thin API route file shown in
-[Step 4c](#4c-the-api-route-host-server-only-thin).
+If the plugin has a server router, also add its entry to
+`apps/web/src/server/routers.ts` as shown in
+[Step 4c](#4c-mount-the-router-in-the-host-server-only-one-line).
 
 ## Step 7 (optional) — contribute a dashboard widget
 
@@ -413,9 +427,10 @@ pnpm --filter @repo/plugin-my-plugin test
 - [ ] The client (`client.ts`) imports the router's **type only**
       (`import type`), and its exported `trpc` const has an explicit
       `ReturnType<typeof createTRPCReact<...>>` annotation (avoids TS2742).
-- [ ] The host's API route file for this plugin imports the router as a
-      **value** and matches the URL segment used in the plugin's own
-      `httpBatchLink({ url: ... })`.
+- [ ] The router is mounted in `apps/web/src/server/routers.ts`
+      (`[myPlugin, myPluginRouter]`), and the plugin's client uses
+      `pluginTrpcUrl(PLUGIN_ID)`, not a hardcoded URL
+      (`pnpm --filter web run check-api-routes` checks both).
 - [ ] The plugin package does not depend on `apps/web`, directly or via a
       type-only import — that's a circular workspace dependency.
 - [ ] Every `withPermission(...)` key used actually exists as a `Permission`

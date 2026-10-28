@@ -102,7 +102,7 @@ the 86-day history window).
 ## Registration
 
 Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
-manifest) and `apps/web/src/app/api/trpc/habits/[...trpc]/route.ts` (server
+manifest) and `apps/web/src/server/routers.ts` (server
 router), plus `"@repo/plugin-habits": "workspace:*"` in
 `apps/web/package.json`.
 

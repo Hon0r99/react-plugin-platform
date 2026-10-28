@@ -37,8 +37,8 @@ jobs:
         run: pnpm test
 
       # Catches a plugin registered in registry.ts with a server router but
-      # a missing or mistyped apps/web/src/app/api/trpc/<id> route file --
-      # otherwise silent until a runtime 404 (see ROADMAP.md P11).
+      # no entry in apps/web/src/server/routers.ts, or a hardcoded tRPC URL
+      # -- otherwise silent until a runtime 404 (ROADMAP.md P11, ADR-003).
       - name: Check plugin API routes
         run: pnpm --filter web run check-api-routes
 

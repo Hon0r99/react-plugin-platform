@@ -83,6 +83,6 @@ callers rejected entirely; `create` attaches the caller as author;
 ## Registration
 
 Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
-manifest) and `apps/web/src/app/api/trpc/announcements/[...trpc]/route.ts`
+manifest) and `apps/web/src/server/routers.ts`
 (server router), plus `"@repo/plugin-announcements": "workspace:*"` in
 `apps/web/package.json`.

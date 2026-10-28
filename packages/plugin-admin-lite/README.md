@@ -37,8 +37,8 @@ src/
 - `.` (`@repo/plugin-admin-lite`) — what `apps/web/src/core/plugins/registry.ts`
   imports. Must stay client-safe.
 - `./router` (`@repo/plugin-admin-lite/router`) — imported as a **value**
-  only from `apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts`, a
-  server-only Next.js route file.
+  only from `apps/web/src/server/routers.ts`, the host's server-only
+  router registry (served by the single dynamic tRPC route, ADR-003).
 - `./client` (`@repo/plugin-admin-lite/client`) — imported by `AdminPage.tsx`
   and the `*Tab.tsx` components. It imports `router.ts`'s `AdminRouter`
   **type only**, so `@repo/db` never reaches the browser bundle.
@@ -101,6 +101,6 @@ pnpm --filter @repo/plugin-admin-lite test
 ## Registration
 
 Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
-manifest), `apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts`
+manifest), `apps/web/src/server/routers.ts`
 (server router), plus `"@repo/plugin-admin-lite": "workspace:*"` in
 `apps/web/package.json`.

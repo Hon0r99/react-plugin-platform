@@ -98,6 +98,6 @@ user's session.
 ## Registration
 
 Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
-manifest) and `apps/web/src/app/api/trpc/pomodoro/[...trpc]/route.ts`
+manifest) and `apps/web/src/server/routers.ts`
 (server router), plus `"@repo/plugin-pomodoro": "workspace:*"` in
 `apps/web/package.json`.

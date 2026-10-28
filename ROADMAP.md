@@ -307,6 +307,11 @@ Severity: 🔴 broken/misleading today · 🟡 real limitation, hurts soon ·
   behind by a renamed or removed plugin. Verified by deliberately breaking
   each of those (missing route dir + orphaned dir, wrong `endpoint:`,
   wrong client `url:`) and confirming it was caught, then reverting.
+  **Since E2 (ADR-003)** most of this drift can no longer happen: one
+  dynamic route serves every plugin, keyed by manifest id, and plugins
+  build their URL from a `PLUGIN_ID` constant. The script now only checks
+  `registry.ts` ⇄ `server/routers.ts` and forbids hardcoded URLs and
+  static folders under `api/trpc/`.
 - **P12 ✅ fixed.** ~~`(session as any).permissions` casts~~ in
   `(shell)/page.tsx` and `[...slug]/page.tsx` removed — the
   `next-auth.d.ts` augmentation types `session.permissions` directly (they
@@ -443,7 +448,20 @@ or a small custom CLI.
 - **Learn**: dev tooling, codegen/templates, AST-safe file patching.
 - **Effort**: small. Pairs naturally with E2 (fewer files to generate).
 
-#### E2. One dynamic tRPC endpoint instead of a folder per plugin
+#### E2. ✅ done. One dynamic tRPC endpoint instead of a folder per plugin
+
+Shipped as [ADR-003](docs/adr/ADR-003-single-dynamic-trpc-route.md):
+`apps/web/src/app/api/trpc/[plugin]/[...trpc]/route.ts` dispatches via
+`pluginRouters` (a `Map` built in `apps/web/src/server/routers.ts` from
+`[manifest, router]` pairs, so the key is always `manifest.id`); unknown
+ids — including `__proto__` — get a JSON 404. Each plugin defines
+`PLUGIN_ID` in `src/id.ts` and builds its client URL with
+`pluginTrpcUrl(PLUGIN_ID)` from `@repo/plugin-contract`. The seven
+per-plugin route files are gone. Verified live: one query per plugin
+returns 200 through the new route, a create/delete mutation round-trips,
+anonymous calls get 401.
+
+Original plan:
 
 Replace the N `api/trpc/<id>/[...trpc]/route.ts` files with a single
 `api/trpc/[plugin]/[...trpc]/route.ts` that looks up the router in a

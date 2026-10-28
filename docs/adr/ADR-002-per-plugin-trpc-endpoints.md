@@ -2,7 +2,10 @@
 
 ## Status
 Accepted. Supersedes the "mount every plugin router into one root `appRouter`"
-approach described in [ADR-001](ADR-001-trpc.md).
+approach described in [ADR-001](ADR-001-trpc.md). Point 3 of the decision
+(one host route file per plugin) is superseded by
+[ADR-003](ADR-003-single-dynamic-trpc-route.md): the per-plugin endpoints
+and clients stay, but one dynamic route now serves all of them.
 
 ## Context
 ADR-001 established that each plugin owns its tRPC router, mounted into a

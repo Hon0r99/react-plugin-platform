@@ -61,6 +61,6 @@ session, `me` scoped to the session user (and never selecting
 ## Registration
 
 Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
-manifest) and `apps/web/src/app/api/trpc/profile/[...trpc]/route.ts`
+manifest) and `apps/web/src/server/routers.ts`
 (server router), plus `"@repo/plugin-profile": "workspace:*"` in
 `apps/web/package.json`.

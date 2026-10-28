@@ -65,7 +65,8 @@ This package only provides the building blocks — it does not aggregate
 routers. There is no shared merged `appRouter` in this repo: each plugin
 with a server router owns its own tRPC endpoint and its own typed client
 (`@repo/plugin-x/client`, built with `createTRPCReact`), and the host mounts
-that router at a matching URL (`apps/web/src/app/api/trpc/<plugin-id>/[...trpc]/route.ts`).
+that router at a matching URL (`/api/trpc/<plugin-id>`, served by the single
+dynamic route `apps/web/src/app/api/trpc/[plugin]/[...trpc]/route.ts` — see ADR-003).
 See [`docs/PLUGINS.md`](../../docs/PLUGINS.md) for the full recipe and why a
 plugin can't depend on a host-owned router type.
 

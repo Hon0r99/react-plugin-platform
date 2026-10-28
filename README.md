@@ -43,17 +43,12 @@ apps/
         auth/, rbac/        # getSession(), <Forbidden />
         shell/              # SidebarNav, PluginRouteErrorBoundary, WidgetErrorBoundary
       server/
-        context.ts          # tRPC context (loads the session) — shared by every plugin's route
+        context.ts          # tRPC context (loads the session) — shared by every plugin router
+        routers.ts          # server-only registry: [manifest, router] pairs, keyed by manifest id
       app/api/trpc/
-        admin-lite/[...trpc]/route.ts   # mounts @repo/plugin-admin-lite's router directly
-        profile/[...trpc]/route.ts       # mounts @repo/plugin-profile's router directly
-        tasks/[...trpc]/route.ts          # mounts @repo/plugin-tasks's router directly
-        habits/[...trpc]/route.ts          # mounts @repo/plugin-habits's router directly
-        pomodoro/[...trpc]/route.ts         # mounts @repo/plugin-pomodoro's router directly
-        announcements/[...trpc]/route.ts    # mounts @repo/plugin-announcements's router directly
-        journal/[...trpc]/route.ts          # mounts @repo/plugin-journal's router directly
+        [plugin]/[...trpc]/route.ts   # ONE route for every plugin's tRPC API (ADR-003)
     scripts/
-      check-api-routes.mjs  # CI check: every plugin router has a matching api/trpc route
+      check-api-routes.mjs  # CI check: registry.ts and server/routers.ts agree
 
 packages/
   plugin-contract/         # the contract every plugin implements (PluginManifest)
@@ -196,15 +191,18 @@ requires no host changes beyond the one-time registry entry every plugin
 already needs. See [docs/PLUGINS.md → Step 7](docs/PLUGINS.md#step-7-optional--contribute-a-dashboard-widget).
 
 ```
-apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts
+POST /api/trpc/admin-lite/users.list
+  └─ apps/web/src/app/api/trpc/[plugin]/[...trpc]/route.ts   (plugin = "admin-lite")
+  └─ pluginRouters.get("admin-lite") → adminRouter (server/routers.ts; unknown id → 404)
   └─ createContext()  → loads session via getServerSession(authOptions)
-  └─ adminRouter       → @repo/plugin-admin-lite/router (the plugin's own tRPC router)
   └─ each procedure guarded by withPermission("...") from @repo/trpc
 ```
 
-Each plugin with a server API gets its **own** dedicated route file and its
-**own** endpoint (`/api/trpc/<plugin-id>`) — there is no single merged
-`appRouter` for every plugin. See below for why.
+Each plugin with a server API gets its **own** router and its **own**
+endpoint (`/api/trpc/<plugin-id>`) — there is no single merged `appRouter`
+(see below for why). All those endpoints are served by **one** dynamic
+route file that dispatches on the plugin id
+([ADR-003](docs/adr/ADR-003-single-dynamic-trpc-route.md)).
 
 ### The client/server split — the most important architectural rule
 
@@ -241,9 +239,9 @@ separate file/module and is exposed through a dedicated `package.json`
 }
 ```
 
-`router.ts` is imported, as a **value**, only from a server-only Next.js
-route file (`apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts`) —
-never from `manifest.ts`, never from anything a client component touches.
+`router.ts` is imported, as a **value**, only from the server-only router
+registry (`apps/web/src/server/routers.ts`) — never from `manifest.ts`,
+never from anything a client component touches.
 
 ### Why each plugin gets its own tRPC endpoint and client (not one merged `appRouter`)
 
@@ -264,22 +262,28 @@ export const trpc = createTRPCReact<AdminRouter>();
 ```
 
 The plugin's page component (`AdminPage.tsx`) creates its own `QueryClient`
-and `trpc.Provider`, pointed at its own endpoint:
+and `trpc.Provider`, pointed at its own endpoint. The id comes from the
+plugin's `src/id.ts`, the same constant its manifest uses:
 
 ```ts
-httpBatchLink({ url: "/api/trpc/admin-lite", transformer: superjson })
+httpBatchLink({ url: pluginTrpcUrl(PLUGIN_ID), transformer: superjson }) // "/api/trpc/admin-lite"
 ```
 
-And the host mounts that same router, unmodified, at the matching URL:
+And the host registers that same router, unmodified, under the manifest's
+id; the single dynamic route serves it at the matching URL:
 
 ```ts
-// apps/web/src/app/api/trpc/admin-lite/[...trpc]/route.ts
+// apps/web/src/server/routers.ts
+import { adminLitePlugin } from "@repo/plugin-admin-lite";
 import { adminRouter } from "@repo/plugin-admin-lite/router";
-fetchRequestHandler({ endpoint: "/api/trpc/admin-lite", router: adminRouter, createContext });
+const entries: [PluginManifest, AnyRouter][] = [
+  [adminLitePlugin, adminRouter],
+  // ...
+];
 ```
 
-The only coupling between host and plugin is the URL prefix
-(`admin-lite`) — no shared merged type, no risk of one plugin's routes
+The only coupling between host and plugin is the plugin id, defined once
+in the plugin — no shared merged type, no risk of one plugin's routes
 colliding with another's, and the plugin package works as a fully
 independent unit. See [docs/PLUGINS.md](docs/PLUGINS.md) for the full,
 step-by-step version of this recipe.
@@ -394,7 +398,7 @@ pnpm --filter @repo/db run sync-permissions     # upsert Permission rows for key
 Checks (also run in CI):
 
 ```bash
-pnpm --filter web run check-api-routes   # every plugin ./router has a matching api/trpc/<id> route
+pnpm --filter web run check-api-routes   # every plugin ./router is mounted in server/routers.ts
 ```
 
 ## Tests & CI
