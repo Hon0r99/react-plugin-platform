@@ -33,6 +33,15 @@ async function main() {
     create: { key: "admin.permissions.manage", description: "Create/edit/delete permissions" },
   });
 
+  const pPluginsManage = await prisma.permission.upsert({
+    where: { key: "admin.plugins.manage" },
+    update: {},
+    create: {
+      key: "admin.plugins.manage",
+      description: "Enable/disable plugins, restrict them to roles, edit default plugin settings",
+    },
+  });
+
   const pAnnouncementsManage = await prisma.permission.upsert({
     where: { key: "announcements.manage" },
     update: {},
@@ -68,6 +77,7 @@ async function main() {
     pUsersManage,
     pRolesManage,
     pPermissionsManage,
+    pPluginsManage,
     pAnnouncementsManage,
   ]) {
     await prisma.rolePermission.upsert({

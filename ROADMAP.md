@@ -491,7 +491,24 @@ server-only router registry (`id → router`) and 404s for unknown ids.
   one router per plugin, just one route file).
 - **Effort**: small-medium.
 
-#### E3. Runtime enable/disable of plugins
+#### E3. ✅ done. Runtime enable/disable of plugins
+
+Shipped with E4 as [ADR-004](docs/adr/ADR-004-plugin-lifecycle-and-settings.md):
+a `PluginInstallation { pluginId, enabled, roles[] }` table (no row =
+enabled for everyone), managed from a new Plugins tab in admin-lite
+(`admin.plugins.manage`). admin-lite's router is now a factory,
+`createAdminRouter(catalog)`, fed by the host from its registry. The host
+filters the sidebar, dashboard widgets and plugin pages (a "turned off"
+notice), and the dynamic tRPC route fails every call with `FORBIDDEN`.
+`alwaysEnabled` on the manifest exempts admin-lite. Decided: a disabled
+plugin's data is kept; an open page fails on its next API call and shows
+the notice on the next navigation; a role that restricts a plugin can't
+be deleted. New package `@repo/core-plugins` holds the server-side
+checks. Verified live: disabling Tasks removed it from the nav and
+dashboard, `/tasks` showed the notice, its API returned 403 while other
+plugins kept working; restricting Hello to `viewer` hid it from the admin.
+
+Original plan:
 
 A `PluginInstallation { pluginId, enabled, enabledForRoleIds? }` table
 managed from `admin-lite`. The host filters `plugins` by it (nav, routes,
@@ -504,7 +521,23 @@ widgets) and the E2 endpoint refuses calls to disabled plugins.
   kept? what happens to an open page when its plugin is disabled?
 - **Effort**: medium.
 
-#### E4. Schema-driven plugin settings
+#### E4. ✅ done. Schema-driven plugin settings
+
+Shipped in [ADR-004](docs/adr/ADR-004-plugin-lifecycle-and-settings.md):
+`settings: z.object({...})` on the manifest (flat, every field defaulted),
+stored in `PluginSetting { pluginId, scope: "global" | userId, values }`.
+Values resolve per field (user → admin global default → schema default),
+each stored value re-validated on read so a schema change never breaks a
+plugin; rows hold only overrides. The host renders the form on
+`/settings` from the schema (`z.toJSONSchema` → `describeSettings`) and
+saves via server actions; admins with `admin.plugins.manage` also edit the
+defaults for everyone. Plugins read values with `getPluginSettings`.
+Demo: Pomodoro's focus/break lengths, applied server-side when a session
+starts. Verified live: a global 30/10 showed up for the admin, a personal
+50 overrode only the focus length (stored row: `{"workMinutes": 50}`),
+and the Pomodoro API returned 50/10.
+
+Original plan:
 
 A plugin declares `settings: z.object({...})` in its manifest; the host
 stores values (`PluginSetting { pluginId, scope: "global" | userId, json }`)

@@ -1,4 +1,7 @@
 import {ComponentType} from "react";
+import type { PluginSettingsSchema } from "./settings";
+
+export * from "./settings";
 
 export type Permission = string;
 
@@ -59,7 +62,42 @@ export type PluginManifest = {
   routes: PluginRoute[];
   widgets?: DashboardWidget[];
   permissions?: Permission[];
+  /**
+   * The plugin can't be disabled or role-restricted at runtime (ROADMAP E3).
+   * For plugins the platform can't work without -- admin-lite sets it, so an
+   * admin can never switch off the page they'd need to switch it back on.
+   */
+  alwaysEnabled?: boolean;
+  /**
+   * Settings the host stores and renders a form for on /settings (ROADMAP
+   * E4). See `PluginSettingsSchema` for what the schema may contain. Read
+   * the resolved values server-side with `getPluginSettings` from
+   * `@repo/core-plugins`.
+   */
+  settings?: PluginSettingsSchema;
 };
+
+/**
+ * What a plugin looks like to code that may not import manifests (they pull
+ * in React components): plain, serializable data. The host builds this from
+ * its registry and hands it to admin-lite's router (`createAdminRouter`).
+ */
+export type PluginCatalogEntry = {
+  id: string;
+  name: string;
+  version: string;
+  alwaysEnabled: boolean;
+};
+
+export function toCatalogEntry(plugin: PluginManifest): PluginCatalogEntry {
+  return {
+    id: plugin.id,
+    name: plugin.name,
+    version: plugin.version,
+    alwaysEnabled: plugin.alwaysEnabled ?? false,
+  };
+}
+
 /**
  * URL of a plugin's tRPC endpoint. The host serves every plugin router from
  * one dynamic route, `apps/web/src/app/api/trpc/[plugin]/[...trpc]`, keyed

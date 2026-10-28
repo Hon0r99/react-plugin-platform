@@ -9,13 +9,16 @@
     "@repo/typescript-config": "workspace:*",
     "typescript": "catalog:",
     "@repo/eslint-config": "workspace:*",
-    "eslint": "catalog:"
+    "eslint": "catalog:",
+    "vitest": "catalog:"
   },
   "dependencies": {
-    "react": "catalog:"
+    "react": "catalog:",
+    "zod": "catalog:"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "lint": "eslint ."
   }
 }

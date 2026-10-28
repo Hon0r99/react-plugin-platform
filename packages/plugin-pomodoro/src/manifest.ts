@@ -1,6 +1,7 @@
 import type { PluginManifest } from "@repo/plugin-contract";
 import { PomodoroPage } from "./PomodoroPage";
 import { PLUGIN_ID } from "./id";
+import { pomodoroSettings } from "./settings";
 
 export const pomodoroPlugin: PluginManifest = {
   id: PLUGIN_ID,
@@ -15,4 +16,5 @@ export const pomodoroPlugin: PluginManifest = {
       // user" model as plugin-tasks / plugin-habits.
     },
   ],
+  settings: pomodoroSettings,
 };

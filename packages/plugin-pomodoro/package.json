@@ -21,7 +21,8 @@
     "superjson": "^2.2.6",
     "zod": "catalog:",
     "lucide-react": "^0.575.0",
-    "react": "catalog:"
+    "react": "catalog:",
+    "@repo/core-plugins": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

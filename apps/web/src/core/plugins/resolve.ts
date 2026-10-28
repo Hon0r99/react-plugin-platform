@@ -1,7 +1,8 @@
 import { plugins } from "./registry";
-import type { PluginRoute, RouteParams } from "@repo/plugin-contract";
+import type { PluginManifest, PluginRoute, RouteParams } from "@repo/plugin-contract";
 
 export type ResolvedRoute = {
+  plugin: PluginManifest;
   route: PluginRoute;
   params: RouteParams;
 };
@@ -33,7 +34,7 @@ export function resolveRoute(pathname: string): ResolvedRoute | null {
   for (const p of plugins) {
     for (const route of p.routes) {
       const params = matchPath(route.path, pathname);
-      if (params) return { route, params };
+      if (params) return { plugin: p, route, params };
     }
   }
   return null;

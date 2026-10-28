@@ -39,12 +39,14 @@ apps/
     src/
       app/                 # routes: (shell)/page.tsx (dashboard), (shell)/[...slug], login, api/*
       core/
-        plugins/           # registry.ts, resolve.ts — client-safe plugin wiring
+        plugins/           # registry.ts, resolve.ts, access.ts — client-safe plugin wiring
         auth/, rbac/        # getSession(), <Forbidden />
         shell/              # SidebarNav, PluginRouteErrorBoundary, WidgetErrorBoundary
       server/
         context.ts          # tRPC context (loads the session) — shared by every plugin router
         routers.ts          # server-only registry: [manifest, router] pairs, keyed by manifest id
+        pluginState.ts      # which plugins are enabled for the current user (ADR-004)
+      app/(shell)/settings/ # host-rendered settings form for every plugin with a schema (ADR-004)
       app/api/trpc/
         [plugin]/[...trpc]/route.ts   # ONE route for every plugin's tRPC API (ADR-003)
     scripts/
@@ -62,6 +64,7 @@ packages/
   plugin-journal/              # example plugin: dynamic route segment (/journal/:date)
 
   core-rbac/               # hasPermissions() — permission-checking utility
+  core-plugins/            # server-only plugin runtime state: enabled/disabled, stored settings
   auth/                    # next-auth config (authOptions), SessionUser type
   db/                      # Prisma client + schema (users, RBAC, plugin models), seed, sync-permissions
   trpc/                    # tRPC primitives: router, procedure, withPermission
@@ -169,6 +172,7 @@ pnpm --filter web build
 apps/web/src/app/(shell)/[...slug]/page.tsx   (server component)
   └─ resolveRoute(pathname)                    → looks up route in plugins[]
   └─ getSession()                              → next-auth session (roles, permissions)
+  └─ isEnabledFor(plugin, session.roles)       → <PluginDisabled /> if switched off (ADR-004)
   └─ hasPermissions(session.permissions, route.requiredPermissions)
   └─ renders <route.component params={...} />  (the plugin's page, inside PluginRouteErrorBoundary)
 ```
@@ -180,7 +184,7 @@ plugin page renders a fallback instead of taking down the shell (P10).
 
 ```
 apps/web/src/app/(shell)/page.tsx   ("/" — the dashboard, a server component)
-  └─ plugins.flatMap(p => p.widgets ?? [])   → every registered widget
+  └─ getEnabledPlugins(roles).flatMap(p => p.widgets ?? [])   → widgets of enabled plugins
   └─ hasPermissions(session.permissions, widget.requiredPermissions)
   └─ renders <widget.component /> for each one that passes, sorted by `order`,
      each inside its own WidgetErrorBoundary (one broken widget doesn't break `/`)
@@ -197,6 +201,7 @@ POST /api/trpc/admin-lite/users.list
   └─ apps/web/src/app/api/trpc/[plugin]/[...trpc]/route.ts   (plugin = "admin-lite")
   └─ pluginRouters.get("admin-lite") → adminRouter (server/routers.ts; unknown id → 404)
   └─ createContext()  → loads session via getServerSession(authOptions)
+  └─ plugin disabled for this user? → every call fails with FORBIDDEN (ADR-004)
   └─ each procedure guarded by withPermission("...") from @repo/trpc
 ```
 
@@ -277,7 +282,9 @@ id; the single dynamic route serves it at the matching URL:
 ```ts
 // apps/web/src/server/routers.ts
 import { adminLitePlugin } from "@repo/plugin-admin-lite";
-import { adminRouter } from "@repo/plugin-admin-lite/router";
+import { createAdminRouter } from "@repo/plugin-admin-lite/router";
+// admin-lite's router is built with the plugin catalog it manages (ADR-004)
+const adminRouter = createAdminRouter(plugins.map(toCatalogEntry));
 const entries: [PluginManifest, AnyRouter][] = [
   [adminLitePlugin, adminRouter],
   // ...
@@ -434,7 +441,9 @@ pnpm --filter @repo/plugin-habits exec vitest   # watch mode
 ```
 
 Currently covered: `core-rbac` (`hasPermissions`), `auth` (login rate
-limit), `@repo/trpc` (`protectedProcedure` / `withPermission` guards), and
+limit), `@repo/trpc` (`protectedProcedure` / `withPermission` guards),
+`plugin-contract` (settings resolution and form description),
+`core-plugins` (enabled checks, settings storage), and
 the routers of `admin-lite`, `announcements`, `habits` (+ streak math),
 `journal`, `pomodoro`, `profile`, `tasks`. Not covered: UI components, the
 host app.

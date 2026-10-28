@@ -11,6 +11,7 @@ import { trpc } from "./client";
 import { UsersTab } from "./components/UsersTab";
 import { RolesTab } from "./components/RolesTab";
 import { PermissionsTab } from "./components/PermissionsTab";
+import { PluginsTab } from "./components/PluginsTab";
 import { pluginTrpcUrl } from "@repo/plugin-contract";
 import { PLUGIN_ID } from "./id";
 
@@ -34,7 +35,7 @@ export function AdminPage() {
           <div>
             <h1 className="text-xl font-semibold">Admin</h1>
             <p className="text-muted-foreground text-sm">
-              Manage users, roles and permissions.
+              Manage users, roles, permissions and plugins.
             </p>
           </div>
 
@@ -43,6 +44,7 @@ export function AdminPage() {
               <TabsTrigger value="users">Users</TabsTrigger>
               <TabsTrigger value="roles">Roles</TabsTrigger>
               <TabsTrigger value="permissions">Permissions</TabsTrigger>
+              <TabsTrigger value="plugins">Plugins</TabsTrigger>
             </TabsList>
             <TabsContent value="users">
               <UsersTab />
@@ -52,6 +54,9 @@ export function AdminPage() {
             </TabsContent>
             <TabsContent value="permissions">
               <PermissionsTab />
+            </TabsContent>
+            <TabsContent value="plugins">
+              <PluginsTab />
             </TabsContent>
           </Tabs>
         </div>

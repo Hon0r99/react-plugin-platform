@@ -22,7 +22,8 @@ type Answers = {
 
 const ID_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // Package dirs that start with "plugin-" but aren't plugins.
-const RESERVED_IDS = new Set(["contract"]);
+// "settings": the host owns /settings (ROADMAP E4).
+const RESERVED_IDS = new Set(["contract", "settings"]);
 
 function rootOf(plop: PlopTypes.NodePlopAPI): string {
   // config.ts lives in <root>/turbo/generators

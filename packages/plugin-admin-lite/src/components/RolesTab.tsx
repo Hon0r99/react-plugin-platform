@@ -271,13 +271,17 @@ function DeleteRoleButton({ role }: { role: Role }) {
     onSuccess: () => utils.roles.list.invalidate(),
   });
   const hasUsers = role._count.users > 0;
+  const restrictsPlugins = role._count.pluginInstallations > 0;
+  const blockedReason = hasUsers
+    ? "Remove all users from this role before deleting it"
+    : restrictsPlugins
+      ? "This role restricts access to a plugin -- remove it in the Plugins tab first"
+      : undefined;
 
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" disabled={hasUsers} title={
-          hasUsers ? "Remove all users from this role before deleting it" : undefined
-        }>
+        <Button variant="outline" size="sm" disabled={Boolean(blockedReason)} title={blockedReason}>
           <Trash2 /> Delete
         </Button>
       </AlertDialogTrigger>

@@ -75,6 +75,13 @@ function main() {
   // --- routers.ts: which packages have a mounted router ---
   const routersSrc = fs.readFileSync(ROUTERS_FILE, "utf8");
   const routersImports = importsOf(routersSrc);
+  // A router built by a factory the package exports
+  // (`const adminRouter = createAdminRouter(...)`) counts as coming from
+  // that factory's package.
+  for (const m of routersSrc.matchAll(/^const\s+(\w+)\s*=\s*(\w+)\(/gm)) {
+    const factoryPkg = routersImports.get(m[2]);
+    if (factoryPkg) routersImports.set(m[1], factoryPkg);
+  }
   const mounted = new Set();
   // Entries are one per line: `  [tasksPlugin, tasksRouter],` (the generator
   // writes them that way too). Anchoring to a whole line skips type

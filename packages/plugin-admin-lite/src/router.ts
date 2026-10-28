@@ -3,6 +3,7 @@ import { db, BCRYPT_COST } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { hash } from "bcryptjs";
+import type { PluginCatalogEntry } from "@repo/plugin-contract";
 
 // Offset pagination (ROADMAP.md P17 — `users.list` was an unbounded
 // `findMany`). `page` is 1-indexed; the whole input is optional so
@@ -133,7 +134,7 @@ const rolesRouter = router({
             permission: { select: { id: true, key: true, description: true } },
           },
         },
-        _count: { select: { users: true } },
+        _count: { select: { users: true, pluginInstallations: true } },
       },
     });
   }),
@@ -155,11 +156,18 @@ const rolesRouter = router({
     .mutation(async ({ input }) => {
       const role = await db.role.findUnique({
         where: { id: input.id },
-        include: { _count: { select: { users: true } } },
+        include: { _count: { select: { users: true, pluginInstallations: true } } },
       });
       if (!role) throw new TRPCError({ code: "NOT_FOUND" });
       if (role._count.users > 0)
         throw new TRPCError({ code: "CONFLICT", message: "Role has users assigned" });
+      // Deleting the last role a plugin is restricted to would silently
+      // open that plugin to everyone (empty list = all users).
+      if (role._count.pluginInstallations > 0)
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Role restricts access to a plugin -- remove it in the Plugins tab first",
+        });
       return db.role.delete({ where: { id: input.id } });
     }),
 
@@ -211,10 +219,77 @@ const permissionsRouter = router({
     }),
 });
 
-export const adminRouter = router({
-  users: usersRouter,
-  roles: rolesRouter,
-  permissions: permissionsRouter,
-});
+// ---------- Plugins (ROADMAP E3) ----------
+// admin-lite can't import the host's plugin registry (a plugin never
+// depends on apps/web), so the host passes the catalog in -- see
+// createAdminRouter below and apps/web/src/server/routers.ts.
 
-export type AdminRouter = typeof adminRouter;
+function createPluginsRouter(catalog: readonly PluginCatalogEntry[]) {
+  return router({
+    list: withPermission("admin.access").query(async () => {
+      const rows = await db.pluginInstallation.findMany({
+        select: {
+          pluginId: true,
+          enabled: true,
+          roles: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+        },
+      });
+      const byId = new Map(rows.map(row => [row.pluginId, row]));
+      return catalog.map(entry => {
+        const row = entry.alwaysEnabled ? undefined : byId.get(entry.id);
+        return { ...entry, enabled: row?.enabled ?? true, roles: row?.roles ?? [] };
+      });
+    }),
+
+    update: withPermission("admin.plugins.manage")
+      .input(
+        z.object({
+          pluginId: z.string(),
+          enabled: z.boolean(),
+          // Empty = every user.
+          roleIds: z.array(z.string()).max(100),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const entry = catalog.find(e => e.id === input.pluginId);
+        if (!entry) throw new TRPCError({ code: "NOT_FOUND", message: "Unknown plugin" });
+        if (entry.alwaysEnabled) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `${entry.name} is always enabled and can't be switched off or restricted`,
+          });
+        }
+
+        const roleIds = [...new Set(input.roleIds)];
+        if (roleIds.length > 0) {
+          const found = await db.role.count({ where: { id: { in: roleIds } } });
+          if (found !== roleIds.length) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown role" });
+          }
+        }
+        const roles = roleIds.map(id => ({ id }));
+        await db.pluginInstallation.upsert({
+          where: { pluginId: entry.id },
+          create: { pluginId: entry.id, enabled: input.enabled, roles: { connect: roles } },
+          update: { enabled: input.enabled, roles: { set: roles } },
+        });
+        return { success: true };
+      }),
+  });
+}
+
+/**
+ * The host builds this once with its plugin catalog
+ * (`plugins.map(toCatalogEntry)`), so the Plugins tab can list and toggle
+ * plugins admin-lite itself knows nothing about.
+ */
+export function createAdminRouter(catalog: readonly PluginCatalogEntry[]) {
+  return router({
+    users: usersRouter,
+    roles: rolesRouter,
+    permissions: permissionsRouter,
+    plugins: createPluginsRouter(catalog),
+  });
+}
+
+export type AdminRouter = ReturnType<typeof createAdminRouter>;

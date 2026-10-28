@@ -11,10 +11,11 @@
  * registered plugin exporting `./router` has an entry here, and vice versa.
  */
 import type { AnyRouter } from "@trpc/server";
-import type { PluginManifest } from "@repo/plugin-contract";
+import { toCatalogEntry, type PluginManifest } from "@repo/plugin-contract";
+import { plugins } from "@/core/plugins/registry";
 
 import { adminLitePlugin } from "@repo/plugin-admin-lite";
-import { adminRouter } from "@repo/plugin-admin-lite/router";
+import { createAdminRouter } from "@repo/plugin-admin-lite/router";
 import { announcementsPlugin } from "@repo/plugin-announcements";
 import { announcementsRouter } from "@repo/plugin-announcements/router";
 import { habitsPlugin } from "@repo/plugin-habits";
@@ -28,6 +29,10 @@ import { profileRouter } from "@repo/plugin-profile/router";
 import { tasksPlugin } from "@repo/plugin-tasks";
 import { tasksRouter } from "@repo/plugin-tasks/router";
 
+// admin-lite's Plugins tab manages every registered plugin, but a plugin
+// can't import the registry itself -- so it gets the catalog from here.
+const adminRouter = createAdminRouter(plugins.map(toCatalogEntry));
+
 const entries: [PluginManifest, AnyRouter][] = [
   [adminLitePlugin, adminRouter],
   [announcementsPlugin, announcementsRouter],
@@ -38,13 +43,15 @@ const entries: [PluginManifest, AnyRouter][] = [
   [tasksPlugin, tasksRouter],
 ];
 
-function buildRouterMap(list: [PluginManifest, AnyRouter][]): ReadonlyMap<string, AnyRouter> {
-  const map = new Map<string, AnyRouter>();
+export type MountedPlugin = { plugin: PluginManifest; router: AnyRouter };
+
+function buildRouterMap(list: [PluginManifest, AnyRouter][]): ReadonlyMap<string, MountedPlugin> {
+  const map = new Map<string, MountedPlugin>();
   for (const [plugin, router] of list) {
     if (map.has(plugin.id)) {
       throw new Error(`Duplicate plugin router id "${plugin.id}" in server/routers.ts`);
     }
-    map.set(plugin.id, router);
+    map.set(plugin.id, { plugin, router });
   }
   return map;
 }

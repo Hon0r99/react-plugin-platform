@@ -1,7 +1,8 @@
 # `@repo/plugin-admin-lite`
 
 Reference plugin with a full admin panel: manages users, roles and
-permissions through a self-contained tRPC router + client, backed by
+permissions, and switches plugins on/off (Plugins tab, ROADMAP E3 /
+ADR-004) through a self-contained tRPC router + client, backed by
 `@repo/db`. Use this as the reference when your plugin needs its own
 database-backed logic — see [`docs/PLUGINS.md`](../../docs/PLUGINS.md) for
 the general authoring guide.
@@ -11,7 +12,7 @@ the general authoring guide.
 ```
 src/
   manifest.ts    # PluginManifest — nav + route. Client-safe, no db/tRPC value imports.
-  router.ts       # tRPC router (users / roles / permissions). Server-only.
+  router.ts       # createAdminRouter(catalog): users / roles / permissions / plugins. Server-only.
   client.ts       # Typed tRPC React client for router.ts. Client-safe (type-only router import).
   hooks/
     useHasPermission.ts   # session-permission check, mirrors @repo/core-rbac's hasPermissions
@@ -20,6 +21,7 @@ src/
     UsersTab.tsx        # user table, create user, assign/remove roles, reset password
     RolesTab.tsx         # role table, create/edit/delete, manage a role's permissions
     PermissionsTab.tsx   # permission table, create/edit/delete
+    PluginsTab.tsx       # enable/disable plugins, restrict them to roles
 ```
 
 `package.json` exposes three entry points:
@@ -104,3 +106,14 @@ Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
 manifest), `apps/web/src/server/routers.ts`
 (server router), plus `"@repo/plugin-admin-lite": "workspace:*"` in
 `apps/web/package.json`.
+
+## Plugins tab and `createAdminRouter`
+
+admin-lite can't import the host's plugin registry (a plugin never depends
+on `apps/web`), so its router is a factory: the host calls
+`createAdminRouter(plugins.map(toCatalogEntry))` in
+`apps/web/src/server/routers.ts`. `plugins.list` needs `admin.access`;
+`plugins.update` needs `admin.plugins.manage`. The manifest sets
+`alwaysEnabled: true`, so admin-lite itself can't be switched off from its
+own tab. Deleting a role that a plugin is restricted to is refused, so a
+plugin never silently opens up to everyone.

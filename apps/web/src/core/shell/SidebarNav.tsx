@@ -6,11 +6,17 @@ import { hasPermissions } from "@repo/core-rbac";
 import { plugins } from "@/core/plugins/registry";
 import { resolveRoute } from "@/core/plugins/resolve";
 
-export function SidebarNav() {
+/**
+ * `enabledPluginIds` comes from the shell layout (server), which reads the
+ * PluginInstallation table -- this component can't, it runs in the browser.
+ */
+export function SidebarNav({ enabledPluginIds }: { enabledPluginIds: string[] }) {
   const { data } = useSession();
   const granted = data?.permissions ?? [];
+  const enabled = new Set(enabledPluginIds);
 
   const nav = plugins
+    .filter(p => enabled.has(p.id))
     .flatMap(p => p.nav)
     .filter(item => {
       const resolved = resolveRoute(item.href);
@@ -26,6 +32,7 @@ export function SidebarNav() {
           {item.label}
         </Link>
       ))}
+      <Link href="/settings">Settings</Link>
     </nav>
   );
 }

@@ -152,6 +152,8 @@ with a `Module not found` error for `net`/`tls`/etc.
 | `nav`                      | `NavItem[]`        | yes      | `{ label, href, order? }`. Rendered in the sidebar, filtered by permissions. |
 | `routes`                   | `PluginRoute[]`    | yes      | `{ path, component, requiredPermissions? }`. `component` must be a React component (mark it `"use client"` if it uses hooks/state). |
 | `permissions`              | `Permission[]`     | no       | Documents which permission keys the plugin uses. Not required for the key to work (`sync-permissions` also scans `requiredPermissions` and `withPermission(...)`) — see [Step 5](#step-5--register-the-plugins-permissions). |
+| `settings`                 | `z.object({...})`  | no       | Settings schema; the host renders a form for it on `/settings` and stores the values. See [Step 9](#step-9-optional--settings). |
+| `alwaysEnabled`            | `boolean`          | no       | Can't be disabled or role-restricted from admin-lite's Plugins tab. Only for plugins the platform can't work without (admin-lite). |
 
 `Permission` is a plain `string` (e.g. `"my-plugin.access"`). There's no
 enum/registry enforcing uniqueness across plugins — pick a namespaced key
@@ -421,6 +423,65 @@ enforces itself (dates, deadlines, limits). `plugin-tasks` and
 ```bash
 pnpm --filter @repo/plugin-my-plugin test
 ```
+
+## Step 9 (optional) — settings
+
+Declare a schema and the host does the rest: it stores values per user and
+as admin-set defaults, and renders a form for them on `/settings`. No
+settings UI in the plugin. (ROADMAP E4, [ADR-004](adr/ADR-004-plugin-lifecycle-and-settings.md).)
+
+```ts
+// packages/my-plugin/src/settings.ts — imported by the manifest AND the router
+import { z } from "zod";
+
+export const myPluginSettings = z.object({
+  pageSize: z.number().int().min(5).max(100).default(20).meta({ title: "Items per page" }),
+  showDone: z.boolean().default(true),
+  sort: z.enum(["newest", "oldest"]).default("newest"),
+});
+```
+
+```ts
+// manifest.ts
+export const myPlugin: PluginManifest = { /* ... */ settings: myPluginSettings };
+```
+
+```ts
+// router.ts — server-only; add "@repo/core-plugins": "workspace:*" to dependencies
+import { getPluginSettings } from "@repo/core-plugins";
+
+const settings = await getPluginSettings(PLUGIN_ID, myPluginSettings, ctx.session.userId);
+settings.pageSize; // number, always valid
+```
+
+Rules:
+
+- **Flat, and every field has a `.default()`**: booleans, numbers/integers
+  (with `min`/`max`), strings (`maxLength`), string enums. Anything else
+  (nested objects, arrays, a field without a default) makes
+  `describeSettings` throw. Add a test that calls
+  `describeSettings(mySettings)`, like plugin-pomodoro's `router.test.ts`,
+  so you find out before the settings page does.
+- **Values resolve per field**: the user's value → the admin's "Defaults for
+  everyone" (needs `admin.plugins.manage`) → the schema default. Only
+  overrides are stored.
+- **Changing the schema is safe.** Stored values are re-validated on every
+  read, and one that no longer fits falls back to the next layer. Renaming
+  a field loses its stored values: everyone gets the default again.
+- Read settings on the **server**: they're what makes a value trustworthy
+  (pomodoro takes its session length from them, not from the client). If
+  the page needs to show them, return them from a query, like pomodoro's
+  `status`.
+
+## Runtime enable/disable
+
+Admins can switch any plugin off, or limit it to some roles, from Admin →
+Plugins (ROADMAP E3). Your plugin needs no code for it: the host hides its
+nav and widgets, shows a "turned off" page instead of its routes, and its
+tRPC endpoint answers every call with `FORBIDDEN`. Its data is never
+deleted. Don't assume your page is the only thing that can fail a call:
+show query errors, since a user may have the page open when it's switched
+off.
 
 ## Verifying a new plugin end-to-end
 

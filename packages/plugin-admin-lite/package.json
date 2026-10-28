@@ -24,7 +24,8 @@
     "bcryptjs": "^3.0.3",
     "lucide-react": "^0.575.0",
     "next-auth": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "next": "catalog:"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

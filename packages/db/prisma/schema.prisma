@@ -23,6 +23,7 @@ model User {
   pomodoroSessions PomodoroSession[]
   announcements Announcement[]
   journalEntries JournalEntry[]
+  pluginSettings PluginSetting[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -36,6 +37,8 @@ model Role {
   description String?
   users       UserRole[]
   permissions RolePermission[]
+  // Plugins restricted to this role (PluginInstallation.roles).
+  pluginInstallations PluginInstallation[]
 }
 
 model Permission {
@@ -61,6 +64,41 @@ model RolePermission {
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permissionId])
+}
+
+// ---------- Plugin lifecycle and settings (host, ROADMAP E3/E4) ----------
+// See docs/adr/ADR-004-plugin-lifecycle-and-settings.md.
+
+// Runtime on/off switch for a registered plugin, managed from admin-lite.
+// No row means "enabled for everyone", so a newly registered plugin works
+// without a seed step. Disabling never deletes the plugin's own data.
+model PluginInstallation {
+  pluginId  String   @id // PluginManifest.id
+  enabled   Boolean  @default(true)
+  // Empty = every user. Non-empty = only users holding one of these roles.
+  // A role that restricts a plugin can't be deleted (admin-lite refuses),
+  // so deleting a role never silently opens a plugin to everyone.
+  roles     Role[]
+  updatedAt DateTime @updatedAt
+}
+
+// Values for a plugin's `settings` schema (PluginManifest.settings).
+// Resolved per field: user row -> global row -> schema default, each
+// value re-validated on read, because a stored row may predate a schema
+// change. Rows hold only the fields that differ from the layer below.
+model PluginSetting {
+  pluginId  String
+  // "global" (admin-set defaults for everyone) or the owning user's id.
+  scope     String
+  // Set exactly when `scope` is a user id; exists so deleting the user
+  // cascades to their settings.
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  values    Json
+  updatedAt DateTime @updatedAt
+
+  @@id([pluginId, scope])
+  @@index([userId])
 }
 
 // ---------- Tasks (plugin-tasks) ----------

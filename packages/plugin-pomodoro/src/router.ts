@@ -2,10 +2,23 @@ import { router, protectedProcedure } from "@repo/trpc";
 import { db } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { getPluginSettings } from "@repo/core-plugins";
+import { PLUGIN_ID } from "./id";
+import { pomodoroSettings, type PomodoroSettings } from "./settings";
 
-const WORK_DURATION_SEC = 25 * 60;
-const BREAK_DURATION_SEC = 5 * 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Session lengths come from the user's settings (ROADMAP E4), read when a
+// session starts. A running session keeps the length it started with:
+// `durationSec` is stored on the row, so changing settings mid-session
+// never moves its end.
+function settingsFor(userId: string) {
+  return getPluginSettings(PLUGIN_ID, pomodoroSettings, userId);
+}
+
+function durationSec(phase: "WORK" | "BREAK", settings: PomodoroSettings): number {
+  return (phase === "WORK" ? settings.workMinutes : settings.breakMinutes) * 60;
+}
 
 async function requireOwnSession(id: string, userId: string) {
   const session = await db.pomodoroSession.findUnique({ where: { id } });
@@ -25,7 +38,7 @@ export const pomodoroRouter = router({
     .input(z.object({ dayStart: z.date() }))
     .query(async ({ ctx, input }) => {
       const dayEnd = new Date(input.dayStart.getTime() + DAY_MS);
-      const [active, completedToday] = await Promise.all([
+      const [active, completedToday, settings] = await Promise.all([
         db.pomodoroSession.findFirst({
           where: { ownerId: ctx.session.userId, completedAt: null },
         }),
@@ -37,8 +50,9 @@ export const pomodoroRouter = router({
             completedAt: { gte: input.dayStart, lt: dayEnd },
           },
         }),
+        settingsFor(ctx.session.userId),
       ]);
-      return { active, completedToday };
+      return { active, completedToday, settings };
     }),
 
   // Always starts a WORK session — a Pomodoro always begins with focus
@@ -51,12 +65,13 @@ export const pomodoroRouter = router({
       throw new TRPCError({ code: "CONFLICT", message: "A session is already running" });
     }
 
+    const settings = await settingsFor(ctx.session.userId);
     return db.pomodoroSession.create({
       data: {
         ownerId: ctx.session.userId,
         phase: "WORK",
         startedAt: new Date(),
-        durationSec: WORK_DURATION_SEC,
+        durationSec: durationSec("WORK", settings),
       },
     });
   }),
@@ -82,12 +97,13 @@ export const pomodoroRouter = router({
       });
 
       const nextPhase = session.phase === "WORK" ? "BREAK" : "WORK";
+      const settings = await settingsFor(ctx.session.userId);
       return db.pomodoroSession.create({
         data: {
           ownerId: ctx.session.userId,
           phase: nextPhase,
           startedAt: new Date(),
-          durationSec: nextPhase === "WORK" ? WORK_DURATION_SEC : BREAK_DURATION_SEC,
+          durationSec: durationSec(nextPhase, settings),
         },
       });
     }),

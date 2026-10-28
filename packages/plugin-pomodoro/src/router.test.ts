@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
+import { describeSettings } from "@repo/plugin-contract";
 import { pomodoroRouter } from "./router";
+import { pomodoroSettings } from "./settings";
 
 // vi.mock factories can only reference vi.hoisted() bindings, since the
 // mock call itself is hoisted above this file's imports.
@@ -12,6 +14,10 @@ const { db } = vi.hoisted(() => ({
       count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+    },
+    // Read by getPluginSettings (@repo/core-plugins) for session lengths.
+    pluginSetting: {
+      findMany: vi.fn(),
     },
   },
 }));
@@ -28,6 +34,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-07-04T12:00:00Z"));
   vi.clearAllMocks();
+  db.pluginSetting.findMany.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -87,6 +94,30 @@ describe("start", () => {
     expect(db.pomodoroSession.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ ownerId: "u1", phase: "WORK", durationSec: 25 * 60 }),
     });
+  });
+});
+
+describe("settings", () => {
+  it("uses the user's focus length over the global default", async () => {
+    db.pomodoroSession.findFirst.mockResolvedValue(null);
+    db.pluginSetting.findMany.mockResolvedValue([
+      { scope: "global", values: { workMinutes: 30, breakMinutes: 10 } },
+      { scope: "u1", values: { workMinutes: 50 } },
+    ]);
+    db.pomodoroSession.create.mockImplementation(({ data }) => data);
+
+    await callerFor("u1").start();
+
+    expect(db.pomodoroSession.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ durationSec: 50 * 60 }),
+    });
+  });
+
+  it("is a schema the host can render a form for", () => {
+    expect(describeSettings(pomodoroSettings).map(f => f.key)).toEqual([
+      "workMinutes",
+      "breakMinutes",
+    ]);
   });
 });
 

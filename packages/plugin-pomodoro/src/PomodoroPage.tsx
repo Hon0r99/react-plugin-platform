@@ -17,13 +17,24 @@ export function PomodoroPage() {
       <div className="flex flex-col gap-6 p-6">
         <div>
           <h1 className="text-xl font-semibold">Pomodoro</h1>
-          <p className="text-muted-foreground text-sm">
-            25 minutes of focus, 5 minutes of break — private to you.
-          </p>
+          <Subtitle />
         </div>
         <Timer />
       </div>
     </PomodoroProvider>
+  );
+}
+
+function Subtitle() {
+  // Same query (and cache entry) as Timer's, so this costs no extra request.
+  const { data } = trpc.status.useQuery({ dayStart: startOfLocalDay() });
+  const work = data?.settings.workMinutes ?? 25;
+  const rest = data?.settings.breakMinutes ?? 5;
+  return (
+    <p className="text-muted-foreground text-sm">
+      {work} minutes of focus, {rest} minutes of break — private to you. Change the lengths
+      in Settings.
+    </p>
   );
 }
 

@@ -74,3 +74,21 @@ if it needs gating. See `@repo/plugin-tasks`'s `TaskSummaryWidget` for a
 reference implementation (ungated, since tasks require no permission).
 
 **`Permission`** — a plain string, e.g. `"plugin-hello:view"`.
+## Lifecycle and settings (ADR-004)
+
+- **`alwaysEnabled?: boolean`**: the plugin can't be disabled or
+  role-restricted at runtime (admin-lite uses it).
+- **`settings?: PluginSettingsSchema`**: a flat `z.object` of booleans,
+  numbers, strings and string enums, each with a `.default()`. The host
+  renders the form from it on `/settings`.
+- **`resolveSettings(schema, layers)`**: merges stored rows (most specific
+  first) field by field, re-validating each value and falling back to the
+  next layer / the default.
+- **`describeSettings(schema)`**: serializable form fields; throws on an
+  unsupported field or a missing default.
+- **`settingsOverrides(values, base)`**: the fields that differ from
+  `base`, which is all that gets stored.
+- **`PluginCatalogEntry` / `toCatalogEntry(manifest)`**: plain data about a
+  plugin for code that may not import manifests (admin-lite's router).
+
+All of it is pure and client-safe. Storage lives in `@repo/core-plugins`.

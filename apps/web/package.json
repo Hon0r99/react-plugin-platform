@@ -11,6 +11,8 @@
     "check-api-routes": "node scripts/check-api-routes.mjs"
   },
   "dependencies": {
+    "@repo/auth": "workspace:*",
+    "@repo/core-plugins": "workspace:*",
     "@repo/core-rbac": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/plugin-admin-lite": "workspace:*",
@@ -22,15 +24,15 @@
     "@repo/plugin-pomodoro": "workspace:*",
     "@repo/plugin-profile": "workspace:*",
     "@repo/plugin-tasks": "workspace:*",
-    "@repo/ui": "workspace:*",
     "@repo/trpc": "workspace:*",
-    "@repo/auth": "workspace:*",
+    "@repo/ui": "workspace:*",
     "@trpc/server": "catalog:",
     "bcryptjs": "^3.0.3",
     "next": "catalog:",
     "next-auth": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

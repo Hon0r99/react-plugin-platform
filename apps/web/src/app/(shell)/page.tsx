@@ -1,5 +1,5 @@
 import { hasPermissions } from "@repo/core-rbac";
-import { plugins } from "@/core/plugins/registry";
+import { getEnabledPlugins } from "@/server/pluginState";
 import { getSession } from "@/core/auth/getSession";
 import { WidgetErrorBoundary } from "@/core/shell/WidgetErrorBoundary";
 
@@ -7,7 +7,7 @@ export default async function Dashboard() {
   const session = await getSession();
   const granted = session?.permissions;
 
-  const widgets = plugins
+  const widgets = (await getEnabledPlugins(session?.roles))
     .flatMap(p => p.widgets ?? [])
     .filter(w => hasPermissions(granted, w.requiredPermissions))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));

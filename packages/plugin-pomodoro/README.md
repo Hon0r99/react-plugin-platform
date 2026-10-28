@@ -1,7 +1,7 @@
 # `@repo/plugin-pomodoro`
 
 A private Pomodoro timer (`/pomodoro`): 25 minutes of focus, 5 minutes of
-break, auto-transitioning between the two, with a live countdown. Same
+break by default (both configurable on `/settings`, see below), auto-transitioning between the two, with a live countdown. Same
 "strictly private, any authenticated user" model as `plugin-tasks` /
 `plugin-habits`, but the first plugin in this repo built around a
 **live-updating timer** instead of forms/dialogs — no create/edit/delete UI
@@ -101,3 +101,13 @@ Registered in `apps/web/src/core/plugins/registry.ts` (client-safe
 manifest) and `apps/web/src/server/routers.ts`
 (server router), plus `"@repo/plugin-pomodoro": "workspace:*"` in
 `apps/web/package.json`.
+
+## Settings
+
+The first plugin with settings (ROADMAP E4, ADR-004). `src/settings.ts`
+declares `workMinutes` and `breakMinutes`; the manifest exposes the schema
+so the host renders the form on `/settings`, and the router reads the
+resolved values with `getPluginSettings` from `@repo/core-plugins` when a
+session starts. The length is copied into `durationSec` on the session
+row, so changing settings mid-session never moves a running timer's end.
+`status` also returns the settings, for the page subtitle.
