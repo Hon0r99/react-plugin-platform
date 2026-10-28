@@ -31,6 +31,7 @@ import {
 
 import { trpc, type RouterOutputs } from "./client";
 import { TasksProvider } from "./TasksProvider";
+import { todayLocalKey } from "./localDate";
 
 type Task = RouterOutputs["list"][number];
 type Status = Task["status"];
@@ -131,7 +132,7 @@ function TaskCard({ task }: { task: Task }) {
             size="sm"
             variant="outline"
             disabled={setStatus.isPending}
-            onClick={() => setStatus.mutate({ id: task.id, status: "IN_PROGRESS" })}
+            onClick={() => setStatus.mutate({ id: task.id, status: "IN_PROGRESS", today: todayLocalKey() })}
           >
             Start <ArrowRight />
           </Button>
@@ -142,7 +143,7 @@ function TaskCard({ task }: { task: Task }) {
               size="sm"
               variant="outline"
               disabled={setStatus.isPending}
-              onClick={() => setStatus.mutate({ id: task.id, status: "TODO" })}
+              onClick={() => setStatus.mutate({ id: task.id, status: "TODO", today: todayLocalKey() })}
             >
               <ArrowLeft /> Back
             </Button>
@@ -150,7 +151,7 @@ function TaskCard({ task }: { task: Task }) {
               size="sm"
               variant="outline"
               disabled={setStatus.isPending}
-              onClick={() => setStatus.mutate({ id: task.id, status: "DONE" })}
+              onClick={() => setStatus.mutate({ id: task.id, status: "DONE", today: todayLocalKey() })}
             >
               Done <ArrowRight />
             </Button>
@@ -161,7 +162,7 @@ function TaskCard({ task }: { task: Task }) {
             size="sm"
             variant="outline"
             disabled={setStatus.isPending}
-            onClick={() => setStatus.mutate({ id: task.id, status: "TODO" })}
+            onClick={() => setStatus.mutate({ id: task.id, status: "TODO", today: todayLocalKey() })}
           >
             <RotateCcw /> Reopen
           </Button>

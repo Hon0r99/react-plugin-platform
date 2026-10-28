@@ -42,11 +42,22 @@ specific permission. Every query/mutation is scoped to
 - `create({ title, description?, dueDate? })` — always creates with
   `ownerId: ctx.session.userId`; there is no way to create a task for
   someone else (see [Assignment](#why-tasks-cant-be-assigned-to-someone-else)).
-- `update({ id, title, description?, dueDate? })`, `setStatus({ id, status })`,
+- `update({ id, title, description?, dueDate? })`, `setStatus({ id, status, today })`,
   `delete({ id })` — each first calls a shared `requireOwnTask(id, userId)`
   helper that loads the task and throws `NOT_FOUND` (not `FORBIDDEN`) if it
   doesn't exist *or* belongs to someone else. Returning `NOT_FOUND` in both
   cases avoids revealing that a given id belongs to another user.
+
+## Events (ADR-005)
+
+`src/events.ts` is this plugin's public event contract.
+`setStatus` emits **`tasks.task.completed@1`**
+`{ taskId, title, tags, completedOn }` when a task moves into DONE from
+another status. `tags` are the `#hashtags` in the title (`extractTags`,
+lowercased, unique); `completedOn` is the caller's local date, which is why
+`setStatus` takes `today`. Plugin-habits listens to it to check habits in.
+Never change v1's payload in a breaking way: add v2 and emit both for a
+while.
 
 ## Why no permission is required
 

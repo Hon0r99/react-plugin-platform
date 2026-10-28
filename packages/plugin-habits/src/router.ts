@@ -13,6 +13,15 @@ const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-
 // window", not all-time — a deliberate accuracy/performance trade-off, not
 // an oversight.
 const MAX_HISTORY_DAYS = 86;
+// Stored without "#", lowercased -- the same form plugin-tasks puts in its
+// event's `tags`. Empty string clears it.
+const taskTagSchema = z
+  .string()
+  .trim()
+  .transform(tag => tag.replace(/^#/, "").toLowerCase())
+  .pipe(z.union([z.literal(""), z.string().regex(/^[\p{L}\p{N}_-]+$/u, "Letters, digits, - and _ only")]))
+  .transform(tag => tag || null)
+  .optional();
 const historyDaysSchema = z.number().int().min(1).max(MAX_HISTORY_DAYS).default(MAX_HISTORY_DAYS);
 
 async function requireOwnHabit(id: string, userId: string) {
@@ -51,13 +60,20 @@ export const habitsRouter = router({
     }),
 
   create: protectedProcedure
-    .input(z.object({ name: z.string().min(1), description: z.string().optional() }))
+    .input(z.object({ name: z.string().min(1), description: z.string().optional(), taskTag: taskTagSchema }))
     .mutation(async ({ input, ctx }) => {
       return db.habit.create({ data: { ...input, ownerId: ctx.session.userId } });
     }),
 
   update: protectedProcedure
-    .input(z.object({ id: z.string(), name: z.string().min(1), description: z.string().optional() }))
+    .input(
+      z.object({
+        id: z.string(),
+        name: z.string().min(1),
+        description: z.string().optional(),
+        taskTag: taskTagSchema,
+      })
+    )
     .mutation(async ({ input: { id, ...data }, ctx }) => {
       await requireOwnHabit(id, ctx.session.userId);
       return db.habit.update({ where: { id }, data });

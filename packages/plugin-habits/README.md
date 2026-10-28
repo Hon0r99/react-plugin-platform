@@ -19,6 +19,8 @@ src/
   HabitsProvider.tsx           # QueryClient + trpc.Provider bootstrap
   HabitsPage.tsx                 # /habits route: list of habits, create/edit/delete
   HeatmapGrid.tsx                 # 12-week × 7-day clickable grid for one habit
+  listeners.ts                     # Server-only: reacts to Tasks' events (`./listeners` subpath)
+  HabitsProfileSection.tsx          # Streaks card for Profile's `profile.sections` slot
 ```
 
 Same per-plugin endpoint pattern as the other plugins with a server API —
@@ -31,6 +33,22 @@ Same per-plugin endpoint pattern as the other plugins with a server API —
 `HabitCheckin` (`habitId`, `date` — day precision via `@db.Date`, unique per
 `(habitId, date)`). A checkin's existence *is* the "done" signal — there's
 no separate boolean field.
+
+`taskTag?` (lowercase, no `#`) links a habit to tasks: see below.
+
+## Working with other plugins (ADR-005)
+
+Habits doesn't import any other plugin.
+
+- **Task check-ins.** `listeners.ts` listens to `tasks.task.completed@1`
+  with its own copy of the fields it reads (`tags`, `completedOn`). Every
+  habit of the user whose `taskTag` is among the task's `#hashtags` gets a
+  check-in for `completedOn` (idempotent). `dependsOn: { tasks: "^1.0.0" }`
+  pins the contract version; if Tasks is switched off the listener just
+  never fires.
+- **Profile card.** `contributions` puts `HabitsProfileSection` into
+  `profile.sections`. If Profile isn't installed the server logs a warning
+  and nothing is shown.
 
 ## Server router (`habitsRouter`)
 

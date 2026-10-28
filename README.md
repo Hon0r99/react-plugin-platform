@@ -46,6 +46,8 @@ apps/
         context.ts          # tRPC context (loads the session) — shared by every plugin router
         routers.ts          # server-only registry: [manifest, router] pairs, keyed by manifest id
         pluginState.ts      # which plugins are enabled for the current user (ADR-004)
+        events.ts           # the plugin event bus: which plugins listen to which events (ADR-005)
+      instrumentation.ts    # server start: checks dependsOn and slots, refuses to start if broken (ADR-005)
       app/(shell)/settings/ # host-rendered settings form for every plugin with a schema (ADR-004)
       app/api/trpc/
         [plugin]/[...trpc]/route.ts   # ONE route for every plugin's tRPC API (ADR-003)
@@ -172,9 +174,11 @@ pnpm --filter web build
 apps/web/src/app/(shell)/[...slug]/page.tsx   (server component)
   └─ resolveRoute(pathname)                    → looks up route in plugins[]
   └─ getSession()                              → next-auth session (roles, permissions)
-  └─ isEnabledFor(plugin, session.roles)       → <PluginDisabled /> if switched off (ADR-004)
+  └─ getEnabledPlugins(session.roles)          → <PluginDisabled /> if switched off (ADR-004)
   └─ hasPermissions(session.permissions, route.requiredPermissions)
-  └─ renders <route.component params={...} />  (the plugin's page, inside PluginRouteErrorBoundary)
+  └─ slotContentsFor(plugin, enabled, perms)   → other plugins' contributions to its slots (ADR-005)
+  └─ renders <SlotProvider><route.component params={...} /></SlotProvider>
+     (the plugin's page, inside PluginRouteErrorBoundary)
 ```
 
 `resolveRoute()` matches segment by segment, so a route path may contain
@@ -202,6 +206,7 @@ POST /api/trpc/admin-lite/users.list
   └─ pluginRouters.get("admin-lite") → adminRouter (server/routers.ts; unknown id → 404)
   └─ createContext()  → loads session via getServerSession(authOptions)
   └─ plugin disabled for this user? → every call fails with FORBIDDEN (ADR-004)
+  └─ ctx.events = emitter bound to this plugin and user (server/events.ts, ADR-005)
   └─ each procedure guarded by withPermission("...") from @repo/trpc
 ```
 

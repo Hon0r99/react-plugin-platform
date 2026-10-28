@@ -7,6 +7,7 @@ const { db } = vi.hoisted(() => ({
     habit: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
+      create: vi.fn(),
     },
     habitCheckin: {
       findUnique: vi.fn(),
@@ -150,5 +151,23 @@ describe("list", () => {
   it("rejects a window larger than 86 days", async () => {
     await expect(callerFor("u1").list({ today: "2026-07-04", days: 200 })).rejects.toThrow();
     expect(db.habit.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("taskTag", () => {
+  it("is stored lowercased without '#', and an empty string clears it", async () => {
+    const create = db.habit.create.mockResolvedValue({ id: "h1" });
+
+    await callerFor("u1").create({ name: "Run", taskTag: " #Running " });
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ taskTag: "running" }) });
+
+    await callerFor("u1").create({ name: "Run", taskTag: "" });
+    expect(create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ taskTag: null }) });
+  });
+
+  it("rejects a tag with spaces or punctuation", async () => {
+    await expect(callerFor("u1").create({ name: "Run", taskTag: "two words" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
   });
 });

@@ -13,6 +13,10 @@
  *      `pluginTrpcUrl(PLUGIN_ID)`.
  *   4. Someone re-adds a static per-plugin folder next to `[plugin]`, which
  *      would shadow the dynamic route for that id.
+ *   5. A registered plugin exports `./listeners` but isn't registered with
+ *      the event bus in apps/web/src/server/events.ts (its listeners would
+ *      silently never run), or an entry there pairs one package's manifest
+ *      with another's listeners (ADR-005).
  *
  * Deliberately a static text scan, not a module import: manifest.ts pulls
  * in React components and router.ts pulls in @repo/db, neither of which
@@ -30,6 +34,7 @@ const PACKAGES_DIR = path.join(ROOT, "packages");
 const API_TRPC_DIR = path.join(WEB_DIR, "src", "app", "api", "trpc");
 const REGISTRY_FILE = path.join(WEB_DIR, "src", "core", "plugins", "registry.ts");
 const ROUTERS_FILE = path.join(WEB_DIR, "src", "server", "routers.ts");
+const EVENTS_FILE = path.join(WEB_DIR, "src", "server", "events.ts");
 
 /** `import { a, b } from "@repo/plugin-x[/sub]"` -> Map(localName -> "plugin-x[/sub]") */
 function importsOf(src) {
@@ -44,11 +49,15 @@ function importsOf(src) {
   return map;
 }
 
-function hasRouterExport(pkgDir) {
+function hasExport(pkgDir, subpath) {
   const pkgJson = JSON.parse(
     fs.readFileSync(path.join(PACKAGES_DIR, pkgDir, "package.json"), "utf8")
   );
-  return Boolean(pkgJson.exports && pkgJson.exports["./router"]);
+  return Boolean(pkgJson.exports && pkgJson.exports[subpath]);
+}
+
+function hasRouterExport(pkgDir) {
+  return hasExport(pkgDir, "./router");
 }
 
 function main() {
@@ -117,6 +126,38 @@ function main() {
     }
   }
 
+  // --- events.ts: which packages' listeners are on the event bus ---
+  const eventsSrc = fs.readFileSync(EVENTS_FILE, "utf8");
+  const eventsImports = importsOf(eventsSrc);
+  const listening = new Set();
+  for (const m of eventsSrc.matchAll(/\{\s*pluginId:\s*(\w+)\.id\s*,\s*listeners:\s*(\w+)\s*\}/g)) {
+    const [, pluginName, listenersName] = m;
+    const manifestPkg = eventsImports.get(pluginName);
+    const listenersPkg = eventsImports.get(listenersName);
+    if (!manifestPkg || !listenersPkg) {
+      problems.push(`server/events.ts: entry { ${pluginName}, ${listenersName} } uses a name with no @repo/plugin-* import`);
+      continue;
+    }
+    if (listenersPkg !== `${manifestPkg}/listeners`) {
+      problems.push(
+        `server/events.ts: entry pairs @repo/${manifestPkg} with @repo/${listenersPkg} -- ` +
+          `manifest and listeners must come from the same package`
+      );
+      continue;
+    }
+    listening.add(manifestPkg);
+  }
+  for (const pkgDir of registered) {
+    if (hasExport(pkgDir, "./listeners") && !listening.has(pkgDir)) {
+      problems.push(`${pkgDir} exports ./listeners but isn't registered in apps/web/src/server/events.ts`);
+    }
+  }
+  for (const pkgDir of listening) {
+    if (!registered.has(pkgDir)) {
+      problems.push(`server/events.ts registers ${pkgDir}, which isn't registered in registry.ts`);
+    }
+  }
+
   // --- no hardcoded endpoint URLs in plugin sources ---
   for (const pkgDir of fs.readdirSync(PACKAGES_DIR)) {
     if (!pkgDir.startsWith("plugin-") || pkgDir === "plugin-contract") continue;
@@ -142,7 +183,10 @@ function main() {
   }
 
   if (problems.length > 0) return fail(problems);
-  console.log(`check-api-routes: OK -- ${mounted.size} plugin router(s) mounted, matching the registry.`);
+  console.log(
+    `check-api-routes: OK -- ${mounted.size} plugin router(s) mounted and ` +
+      `${listening.size} plugin(s) listening to events, matching the registry.`
+  );
 }
 
 function fail(problems) {

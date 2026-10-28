@@ -135,6 +135,9 @@ model Habit {
   id          String         @id @default(cuid())
   name        String
   description String?
+  // Lowercase, no "#". Completing a task tagged "#<taskTag>" checks the
+  // habit in for that day (plugin-tasks event, ADR-005).
+  taskTag     String?
 
   ownerId     String
   owner       User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -144,6 +147,7 @@ model Habit {
   updatedAt   DateTime       @updatedAt
 
   @@index([ownerId])
+  @@index([ownerId, taskTag])
 }
 
 model HabitCheckin {

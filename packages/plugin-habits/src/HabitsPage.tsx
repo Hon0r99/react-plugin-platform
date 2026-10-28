@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Flame, Pencil, Plus, Trash2, Trophy } from "lucide-react";
+import { Flame, Pencil, Plus, Tag, Trash2, Trophy } from "lucide-react";
 
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
@@ -115,6 +115,11 @@ function HabitCard({ habit, today }: { habit: Habit; today: string }) {
         <span className="flex items-center gap-1">
           <Trophy className="size-3.5" /> {habit.bestStreak} best
         </span>
+        {habit.taskTag && (
+          <span className="flex items-center gap-1" title="Completing a task with this tag checks the habit in">
+            <Tag className="size-3.5" /> #{habit.taskTag}
+          </span>
+        )}
       </div>
 
       <HeatmapGrid
@@ -133,6 +138,7 @@ function HabitFormDialog({ habit }: { habit?: Habit }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(habit?.name ?? "");
   const [description, setDescription] = useState(habit?.description ?? "");
+  const [taskTag, setTaskTag] = useState(habit?.taskTag ?? "");
   const utils = trpc.useUtils();
 
   const create = trpc.create.useMutation({
@@ -141,6 +147,7 @@ function HabitFormDialog({ habit }: { habit?: Habit }) {
       setOpen(false);
       setName("");
       setDescription("");
+      setTaskTag("");
     },
   });
   const update = trpc.update.useMutation({
@@ -181,9 +188,9 @@ function HabitFormDialog({ habit }: { habit?: Habit }) {
           onSubmit={e => {
             e.preventDefault();
             if (isEdit) {
-              update.mutate({ id: habit!.id, name, description: description || undefined });
+              update.mutate({ id: habit!.id, name, description: description || undefined, taskTag });
             } else {
-              create.mutate({ name, description: description || undefined });
+              create.mutate({ name, description: description || undefined, taskTag });
             }
           }}
         >
@@ -198,6 +205,19 @@ function HabitFormDialog({ habit }: { habit?: Habit }) {
               value={description}
               onChange={e => setDescription(e.target.value)}
             />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="habit-task-tag">Task tag</Label>
+            <Input
+              id="habit-task-tag"
+              value={taskTag}
+              placeholder="e.g. running"
+              onChange={e => setTaskTag(e.target.value)}
+            />
+            <p className="text-muted-foreground text-xs">
+              Optional. Completing a task with #{taskTag.replace(/^#/, "") || "tag"} in its title checks
+              this habit in for that day.
+            </p>
           </div>
           {mutation.error && <p className="text-destructive text-sm">{mutation.error.message}</p>}
           <DialogFooter>

@@ -2,8 +2,10 @@ import { router, protectedProcedure } from "@repo/trpc";
 import { db } from "@repo/db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { extractTags, taskCompleted } from "./events";
 
 const statusSchema = z.enum(["TODO", "IN_PROGRESS", "DONE"]);
+const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 
 async function requireOwnTask(id: string, userId: string) {
   const task = await db.task.findUnique({ where: { id } });
@@ -55,11 +57,23 @@ export const tasksRouter = router({
       return db.task.update({ where: { id }, data });
     }),
 
+  // `today` is the caller's local date (same rule as plugin-habits, ROADMAP
+  // P16): it becomes `completedOn` in the `tasks.task.completed` event.
   setStatus: protectedProcedure
-    .input(z.object({ id: z.string(), status: statusSchema }))
+    .input(z.object({ id: z.string(), status: statusSchema, today: dateKeySchema }))
     .mutation(async ({ input, ctx }) => {
-      await requireOwnTask(input.id, ctx.session.userId);
-      return db.task.update({ where: { id: input.id }, data: { status: input.status } });
+      const before = await requireOwnTask(input.id, ctx.session.userId);
+      const task = await db.task.update({ where: { id: input.id }, data: { status: input.status } });
+      // Only a real transition: re-saving a DONE task isn't a new completion.
+      if (task.status === "DONE" && before.status !== "DONE") {
+        await ctx.events?.emit(taskCompleted, {
+          taskId: task.id,
+          title: task.title,
+          tags: extractTags(task.title),
+          completedOn: input.today,
+        });
+      }
+      return task;
     }),
 
   delete: protectedProcedure

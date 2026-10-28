@@ -45,8 +45,33 @@ The base `t` instance (`packages/trpc/src/trpc.ts`) is created with the
 every router built from `router`/`procedure` here inherits it automatically.
 No per-router transformer config needed.
 
-**`Context`** — `{ session: SessionUser | null }`. Built per-request in
-`apps/web/src/server/context.ts` via `getServerSession(authOptions)`.
+**`Context`** — `{ session: SessionUser | null; events?: EventEmitter }`.
+The session is built per-request in `apps/web/src/server/context.ts` via
+`getServerSession(authOptions)`; `events` is added by the dynamic tRPC
+route, bound to the plugin being called. Tests may omit `events`.
+
+## Events (ADR-005)
+
+```ts
+import { defineEvent, defineListener } from "@repo/trpc";
+
+export const taskCompleted = defineEvent("tasks.task.completed", 1, z.object({ taskId: z.string() }));
+await ctx.events?.emit(taskCompleted, { taskId });           // in a procedure
+
+defineListener(taskCompleted, "doSomething", async (payload, { session, events }) => {});
+```
+
+- **`defineEvent(name, version, schema)`**: `<pluginId>.<entity>.<verb>`,
+  integer version ≥ 1. Listeners match on `name@version`.
+- **`createEventBus(registrations, { logger, timeoutMs = 5000, maxDepth = 3 })`**:
+  the host's bus. `bus.emitterFor({ pluginId, session, isEnabled })` gives
+  the emitter for one call. It refuses events outside `pluginId.*`, parses
+  the payload with the emitter's schema (throws) and each listener's
+  (skips that listener), runs listeners concurrently, logs failures and
+  timeouts, and skips listeners whose plugin `isEnabled` rejects.
+- **`noopEvents`**: an emitter that drops everything.
+
+`events.test.ts` covers each of those rules.
 
 ## Tests
 

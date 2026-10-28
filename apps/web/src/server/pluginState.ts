@@ -9,14 +9,6 @@ import { plugins } from "@/core/plugins/registry";
  */
 const getInstallations = cache(loadInstallations);
 
-/** Whether `plugin` is enabled for a user holding `roles` (ROADMAP E3, ADR-004). */
-export async function isEnabledFor(
-  plugin: PluginManifest,
-  roles: readonly string[] | undefined
-): Promise<boolean> {
-  return isPluginEnabledFor(plugin, await getInstallations(), roles);
-}
-
 /** The registered plugins that are enabled for a user holding `roles`. */
 export async function getEnabledPlugins(
   roles: readonly string[] | undefined

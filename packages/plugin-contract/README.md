@@ -92,3 +92,19 @@ reference implementation (ungated, since tasks require no permission).
   plugin for code that may not import manifests (admin-lite's router).
 
 All of it is pure and client-safe. Storage lives in `@repo/core-plugins`.
+
+## Plugin communication (ADR-005)
+
+- **`slots?: SlotDeclaration[]`**: places in this plugin's pages other
+  plugins can fill. Ids start with the plugin's own id.
+- **`contributions?: SlotContribution[]`**: components this plugin puts
+  into other plugins' slots (`{ slot, id, component, order?,
+  requiredPermissions? }`).
+- **`dependsOn?: Record<string, string>`**: plugin id → semver range,
+  checked at server start by `checkPluginGraph` (`@repo/core-plugins`).
+- **`@repo/plugin-contract/slots`** (`"use client"` subpath): `<Slot name>`
+  renders a slot's contributions, each behind its own error boundary;
+  `useSlot(name)` returns them for a custom layout; `SlotProvider` is
+  host-only.
+
+Events aren't here: they're server-only, in `@repo/trpc`.

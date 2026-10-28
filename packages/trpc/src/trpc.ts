@@ -1,9 +1,15 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { SessionUser } from "@repo/auth";
+import type { EventEmitter } from "./events";
 
 export type Context = {
   session: SessionUser | null;
+  /**
+   * Emits plugin events (ADR-005). The host always sets it, bound to the
+   * plugin being called; tests may leave it out, which drops every event.
+   */
+  events?: EventEmitter;
 };
 
 const t = initTRPC.context<Context>().create({

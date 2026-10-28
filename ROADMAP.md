@@ -548,7 +548,30 @@ durations, habits week start, tasks default column.
   on read (stored JSON may predate a schema change), schema migrations.
 - **Effort**: medium.
 
-#### E5. Plugin-to-plugin communication
+#### E5. ✅ done. Plugin-to-plugin communication
+
+Shipped as [ADR-005](docs/adr/ADR-005-plugin-communication.md).
+**Events**: `defineEvent(name, version, schema)` / `defineListener` in
+`@repo/trpc`, emitted with `ctx.events.emit(...)`; an in-process bus
+(`apps/web/src/server/events.ts`) awaits listeners, validates the payload
+against the emitter's schema and each listener's own copy of it, logs a
+throwing or slow listener without failing the emitter, skips listeners of
+plugins disabled for the user, and lets a plugin emit only `<its id>.*`.
+**Slots**: `slots` / `contributions` on the manifest; the host renders a
+page's slot contents on the server and hands them over through
+`SlotProvider`; plugins render `<Slot name>` from
+`@repo/plugin-contract/slots`. **Dependencies**: `dependsOn` semver ranges,
+checked with the rest of the plugin graph by `checkPluginGraph` in
+`instrumentation.ts`, so an incompatible registry stops the server.
+Demo: a task titled `... #running` moving into DONE checks in every habit
+with task tag `running` (new `Habit.taskTag`), and Profile shows Habits'
+streaks card through its `profile.sections` slot. Verified live: the
+check-in appeared after completing the task; with Habits switched off the
+card vanished from Profile and completing the task checked nothing in;
+`dependsOn: { tasks: "^2.0.0" }` stopped `next dev` with
+`habits depends on tasks ^2.0.0, but tasks is 1.0.0`.
+
+Original plan:
 
 Plugins must cooperate without importing each other.
 

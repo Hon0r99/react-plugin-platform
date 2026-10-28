@@ -21,7 +21,8 @@ import { Label } from "@repo/ui/components/label";
 
 import { trpc, type RouterOutputs } from "./client";
 import { pluginTrpcUrl } from "@repo/plugin-contract";
-import { PLUGIN_ID } from "./id";
+import { Slot } from "@repo/plugin-contract/slots";
+import { PLUGIN_ID, PROFILE_SECTIONS_SLOT } from "./id";
 
 export function ProfilePage() {
   const [queryClient] = useState(() => new QueryClient());
@@ -70,6 +71,8 @@ function ProfilePageInner() {
   return (
     <>
       <ProfileDetailsCard user={meQuery.data} />
+      {/* Other plugins' cards (ADR-005), e.g. Habits' streaks. */}
+      <Slot name={PROFILE_SECTIONS_SLOT} className="flex flex-col gap-6" />
       <PasswordCard />
       <SessionCard />
     </>

@@ -4,6 +4,7 @@ import { pluginTrpcUrl } from "@repo/plugin-contract";
 import { isPluginEnabledFor, loadInstallations } from "@repo/core-plugins";
 import { createContext } from "@/server/context";
 import { pluginRouters } from "@/server/routers";
+import { eventsFor } from "@/server/events";
 
 /**
  * One route for every plugin's tRPC API (ADR-003). `/api/trpc/<id>/<proc>`
@@ -13,6 +14,9 @@ import { pluginRouters } from "@/server/routers";
  * It's also where a disabled plugin's API is switched off (ADR-004): every
  * call in the batch fails with a regular tRPC FORBIDDEN error, so the
  * plugin's page shows it like any other error.
+ *
+ * And it's where `ctx.events` is bound to the plugin being called (ADR-005),
+ * so a plugin can only emit its own events.
  */
 async function handler(
   req: Request,
@@ -38,7 +42,7 @@ async function handler(
           message: `The ${mounted.plugin.name} plugin is disabled`,
         });
       }
-      return ctx;
+      return { ...ctx, events: eventsFor(pluginId, ctx.session, installations) };
     },
   });
 }

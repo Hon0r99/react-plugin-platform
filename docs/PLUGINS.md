@@ -473,6 +473,65 @@ Rules:
   the page needs to show them, return them from a query, like pomodoro's
   `status`.
 
+## Step 10 (optional) — talk to other plugins
+
+Plugins never import each other. They cooperate through three contracts
+(ROADMAP E5, [ADR-005](adr/ADR-005-plugin-communication.md)).
+
+**Emit an event** (server). Define it in `src/events.ts`: that file is your
+public contract, so never break a published version, add a new one.
+
+```ts
+import { defineEvent } from "@repo/trpc";
+export const noteShared = defineEvent("my-plugin.note.shared", 1, z.object({ noteId: z.string() }));
+
+// in a procedure, after your own write succeeded:
+await ctx.events?.emit(noteShared, { noteId: note.id });
+```
+
+You can only emit `<your id>.*` events. `emit` waits for listeners but never
+fails because of one.
+
+**Listen to an event** (server). Copy just the fields you need into your own
+`defineEvent` with the same name and version (don't import the other
+plugin), and export the listeners from a `./listeners` subpath:
+
+```ts
+// src/listeners.ts — package.json: "exports": { "./listeners": "./src/listeners.ts" }
+const noteShared = defineEvent("notes.note.shared", 1, z.object({ noteId: z.string() }));
+export const myListeners = [
+  defineListener(noteShared, "logShare", async (payload, { session }) => { /* ... */ }),
+];
+```
+
+Then register them in `apps/web/src/server/events.ts`:
+`{ pluginId: myPlugin.id, listeners: myListeners }`
+(`check-api-routes` fails if you forget). A payload that doesn't fit your
+schema skips your listener; a throw is logged. Test it like
+`plugin-habits/src/listeners.test.ts`: a real `createEventBus` with a mocked db.
+
+**Fill another plugin's slot** (UI). Add a self-contained component, the
+same kind as a dashboard widget:
+
+```ts
+contributions: [{ slot: "profile.sections", id: "my-card", component: MyProfileCard }],
+```
+
+**Offer a slot**: declare it, then render it where it goes.
+
+```ts
+slots: [{ id: "my-plugin.sidebar", description: "Small cards, no props" }],
+```
+```tsx
+import { Slot } from "@repo/plugin-contract/slots";
+<Slot name="my-plugin.sidebar" className="flex flex-col gap-4" />
+```
+
+**Declare what you're built against**: `dependsOn: { tasks: "^1.0.0" }`.
+The server refuses to start if Tasks is missing or its `version` doesn't
+satisfy the range. It doesn't switch your plugin off when Tasks is
+disabled at runtime, so your integration should simply do nothing then.
+
 ## Runtime enable/disable
 
 Admins can switch any plugin off, or limit it to some roles, from Admin →
@@ -521,6 +580,8 @@ off.
       (`pnpm --filter web run check-api-routes` checks both).
 - [ ] The plugin package does not depend on `apps/web`, directly or via a
       type-only import — that's a circular workspace dependency.
+- [ ] The plugin doesn't import another plugin either. Use events, slots
+      and `dependsOn` (Step 10).
 - [ ] Every `withPermission(...)` key used actually exists as a `Permission`
       row and is assigned to at least one `Role` (via seed or DB).
 - [ ] Any `@/*`-style import inside the plugin package resolves against

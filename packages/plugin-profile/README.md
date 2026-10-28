@@ -14,7 +14,13 @@ src/
   router.ts        # tRPC router (me / updateProfile / changePassword). Server-only.
   client.ts         # Typed tRPC React client for router.ts. Client-safe.
   ProfilePage.tsx    # /profile route: sets up QueryClient + trpc.Provider, renders the forms
+  id.ts              # PLUGIN_ID and PROFILE_SECTIONS_SLOT
 ```
+
+Declares the slot `profile.sections` (ADR-005): other plugins add cards
+between Details and Password through `contributions` in their manifests,
+e.g. Habits' streaks. Profile renders `<Slot name={PROFILE_SECTIONS_SLOT} />`
+and never knows who contributed.
 
 Same three-entry-point `exports` map as `plugin-admin-lite`
 (`.` / `./router` / `./client`), served at its own endpoint,

@@ -1,6 +1,6 @@
 # `@repo/core-plugins`
 
-Server-only runtime state of plugins (ROADMAP E3/E4,
+Server-only runtime state of plugins (ROADMAP E3/E4/E5,
 [ADR-004](../../docs/adr/ADR-004-plugin-lifecycle-and-settings.md)). Depends
 on `@repo/db`, so never import it from manifests, pages or widgets.
 
@@ -30,3 +30,16 @@ route); admin-lite writes the rows.
 import { getPluginSettings } from "@repo/core-plugins";
 const { workMinutes } = await getPluginSettings(PLUGIN_ID, pomodoroSettings, ctx.session.userId);
 ```
+
+## Plugin graph (ADR-005)
+
+- `checkPluginGraph(plugins)`: `{ errors, warnings }`. Errors: duplicate
+  ids, non-semver versions, `dependsOn` targets that are missing, have an
+  incompatible version or an invalid range, or are the plugin itself; slot
+  ids not prefixed with the owner's id or declared twice; duplicate
+  contributions. Warning: a contribution to a slot no registered plugin
+  declares.
+- `assertPluginGraph(plugins)`: logs the warnings, throws one error listing
+  every error. Called from `apps/web/src/instrumentation.ts` at server start.
+
+Pure (no db), covered by `graph.test.ts`.

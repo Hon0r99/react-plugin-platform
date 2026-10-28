@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { tasksRouter } from "./router";
+import type { EventEmitter } from "@repo/trpc";
+import { extractTags } from "./events";
 
 // vi.mock factories can only reference vi.hoisted() bindings, since the
 // mock call itself is hoisted above this file's imports.
@@ -38,7 +40,7 @@ describe("ownership convention", () => {
         operation === "update"
           ? callerFor("u1").update({ id: "t1", title: "x" })
           : operation === "setStatus"
-            ? callerFor("u1").setStatus({ id: "t1", status: "DONE" })
+            ? callerFor("u1").setStatus({ id: "t1", status: "DONE", today: "2026-10-28" })
             : callerFor("u1").delete({ id: "t1" });
 
       await expect(call).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -62,7 +64,7 @@ describe("ownership convention", () => {
     db.task.update.mockResolvedValue({ id: "t1" });
     db.task.delete.mockResolvedValue({ id: "t1" });
 
-    await callerFor("u1").setStatus({ id: "t1", status: "DONE" });
+    await callerFor("u1").setStatus({ id: "t1", status: "DONE", today: "2026-10-28" });
     expect(db.task.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { status: "DONE" },
@@ -94,5 +96,48 @@ describe("create", () => {
     expect(db.task.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ title: "Write tests", ownerId: "u1" }),
     });
+  });
+});
+
+describe("setStatus events (ADR-005)", () => {
+  function callerWithEvents(emit: EventEmitter["emit"]) {
+    return tasksRouter.createCaller({
+      session: { userId: "u1", roles: [], permissions: [] },
+      events: { emit },
+    });
+  }
+
+  it("emits tasks.task.completed@1 with tags and the caller's date on a move into DONE", async () => {
+    const emit = vi.fn<EventEmitter["emit"]>();
+    db.task.findUnique.mockResolvedValue({ id: "t1", ownerId: "u1", status: "IN_PROGRESS" });
+    db.task.update.mockResolvedValue({ id: "t1", title: "Run 5k #Running", status: "DONE" });
+
+    await callerWithEvents(emit).setStatus({ id: "t1", status: "DONE", today: "2026-10-28" });
+
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "tasks.task.completed", version: 1 }),
+      { taskId: "t1", title: "Run 5k #Running", tags: ["running"], completedOn: "2026-10-28" }
+    );
+  });
+
+  it("doesn't emit when the task was already DONE, or moves elsewhere", async () => {
+    const emit = vi.fn<EventEmitter["emit"]>();
+    db.task.findUnique.mockResolvedValue({ id: "t1", ownerId: "u1", status: "DONE" });
+    db.task.update.mockResolvedValue({ id: "t1", title: "x", status: "DONE" });
+    await callerWithEvents(emit).setStatus({ id: "t1", status: "DONE", today: "2026-10-28" });
+
+    db.task.findUnique.mockResolvedValue({ id: "t1", ownerId: "u1", status: "TODO" });
+    db.task.update.mockResolvedValue({ id: "t1", title: "x", status: "IN_PROGRESS" });
+    await callerWithEvents(emit).setStatus({ id: "t1", status: "IN_PROGRESS", today: "2026-10-28" });
+
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("extractTags", () => {
+  it("finds #hashtags, lowercased and unique, ignoring # inside words", () => {
+    expect(extractTags("#Run 5k #health and #run again, issue#12")).toEqual(["run", "health"]);
+    expect(extractTags("Читать #чтение")).toEqual(["чтение"]);
+    expect(extractTags("no tags")).toEqual([]);
   });
 });

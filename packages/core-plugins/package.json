@@ -7,14 +7,16 @@
   "dependencies": {
     "@repo/db": "workspace:*",
     "@repo/plugin-contract": "workspace:*",
+    "semver": "^7.7.4",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@repo/typescript-config": "workspace:*",
-    "typescript": "catalog:",
-    "vitest": "catalog:",
     "@repo/eslint-config": "workspace:*",
-    "eslint": "catalog:"
+    "@repo/typescript-config": "workspace:*",
+    "@types/semver": "^7.8.0",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

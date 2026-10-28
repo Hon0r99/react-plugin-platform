@@ -5,7 +5,9 @@ import { Forbidden } from "@/core/rbac/Forbidden";
 import { getSession } from "@/core/auth/getSession";
 import { PluginRouteErrorBoundary } from "@/core/shell/PluginRouteErrorBoundary";
 import { PluginDisabled } from "@/core/shell/PluginDisabled";
-import { isEnabledFor } from "@/server/pluginState";
+import { getEnabledPlugins } from "@/server/pluginState";
+import { slotContentsFor } from "@/core/plugins/slots";
+import { SlotProvider, type SlotContents } from "@repo/plugin-contract/slots";
 
 export default async function PluginPage({
                                            params,
@@ -24,15 +26,30 @@ export default async function PluginPage({
 
   // Checked before permissions: the plugin being off is the more useful
   // thing to tell the user, and doesn't depend on what they'd be granted.
-  if (!(await isEnabledFor(plugin, session.roles))) return <PluginDisabled name={plugin.name} />;
+  const enabledPlugins = await getEnabledPlugins(session.roles);
+  if (!enabledPlugins.includes(plugin)) return <PluginDisabled name={plugin.name} />;
 
   const allowed = hasPermissions(session.permissions, route.requiredPermissions);
   if (!allowed) return <Forbidden />;
 
+  // Slots (ADR-005): rendered here, on the server, so the page gets plain
+  // elements and never has to know which plugins are installed.
+  const slots: SlotContents = {};
+  for (const [slotId, items] of Object.entries(
+    slotContentsFor(plugin, enabledPlugins, session.permissions)
+  )) {
+    slots[slotId] = items.map(({ id, contribution: { component: Contribution } }) => ({
+      id,
+      node: <Contribution />,
+    }));
+  }
+
   const Page = route.component;
   return (
     <PluginRouteErrorBoundary routePath={route.path}>
-      <Page params={routeParams} />
+      <SlotProvider slots={slots}>
+        <Page params={routeParams} />
+      </SlotProvider>
     </PluginRouteErrorBoundary>
   );
 }
