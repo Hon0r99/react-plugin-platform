@@ -51,5 +51,5 @@ element just renders with no styling for that utility (0×0 for a `size-*`
 class, no radius for `rounded-*`, etc.), because no other already-scanned
 file happened to use that exact class first. New plugin packages don't need
 any change here (the glob already covers `packages/*/src`), but if you ever
-move where plugin/app source lives, re-verify these paths — see the root
-README's [build rules, #10](../../README.md#rules-to-avoid-breaking-the-build).
+move where plugin/app source lives, re-verify these paths — see the
+[build rules, #10](../../docs/CONTRIBUTING.md#rules-to-avoid-breaking-the-build).

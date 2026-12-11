@@ -138,5 +138,5 @@ visibly until a component introduced a genuinely new one, which then
 silently rendered at `0×0` / no radius (not a build error, not a console
 warning). Fixed to `../../../../apps/**` and `../../../*/src/**`,
 covering every plugin's `src/` by pattern instead of one entry per plugin.
-See [root README's build rules](../../README.md#rules-to-avoid-breaking-the-build)
+See [the build rules in docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md#rules-to-avoid-breaking-the-build)
 for the general lesson.

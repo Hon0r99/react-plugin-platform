@@ -46,6 +46,6 @@ jobs:
         run: pnpm lint
 
       # Catches client/server bundling mistakes that typecheck can't
-      # (see README → "Rules to avoid breaking the build", #7).
+      # (see docs/CONTRIBUTING.md → "Rules to avoid breaking the build", #7).
       - name: Build
         run: pnpm --filter web build

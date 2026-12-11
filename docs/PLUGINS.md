@@ -590,5 +590,5 @@ off.
       file uses yet (check by actually looking, not guessing), verify it
       renders styled in the browser — a missing `@source` glob fails
       silently (0×0, no radius, no color), not with a build error. See the
-      root README's [build rules, #10](../README.md#rules-to-avoid-breaking-the-build).
+      [build rules, #10](CONTRIBUTING.md#rules-to-avoid-breaking-the-build).
 - [ ] `pnpm --filter web build` passes, not just `pnpm typecheck`.

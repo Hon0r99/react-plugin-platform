@@ -1,10 +1,43 @@
 # React Plugin Platform
 
+[![CI](https://github.com/Hon0r99/react-plugin-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Hon0r99/react-plugin-platform/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+<p>
+  <img src="docs/images/dashboard.jpg" alt="Dashboard: widgets contributed by the announcements, tasks and journal plugins" width="49%">
+  <img src="docs/images/admin-rbac.jpg" alt="Admin panel (plugin-admin-lite): users and their roles" width="49%">
+</p>
+
 A host application that renders and secures **plugins**, where each plugin is a
 self-contained package in the monorepo. The host doesn't know about any
 plugin's internals — it only knows the shared contract (`@repo/plugin-contract`)
 that every plugin implements: navigation entries, routes, required
 permissions, and (optionally) a server API.
+
+## Highlights
+
+- **A tRPC endpoint and a typed client per plugin, no shared `appRouter`.**
+  Each plugin owns its router and a client typed against that router only,
+  so plugins never depend on the host and can't collide with each other. One
+  dynamic route serves every plugin at `/api/trpc/<plugin-id>`
+  ([ADR-002](docs/adr/ADR-002-per-plugin-trpc-endpoints.md),
+  [ADR-003](docs/adr/ADR-003-single-dynamic-trpc-route.md)).
+- **A hard client/server boundary in every plugin package.** The manifest
+  (`.` export) is client-safe data only; the router and DB access live behind
+  a separate `./router` export that only the server-side registry imports, so
+  server code never reaches the browser bundle — and if it ever does, the
+  production build in CI fails
+  ([details](#the-clientserver-split--the-most-important-architectural-rule)).
+- **RBAC that is re-checked on every request.** Roles and permissions are
+  re-read from the database for each request rather than trusted from the
+  JWT, so revoking a role takes effect immediately, without a re-login. Pages,
+  nav items and tRPC procedures are all gated ([Auth & RBAC](#auth--rbac)).
+- **`pnpm gen plugin`** scaffolds a new plugin package (manifest, page,
+  optional router + test, client, widget) and wires it into the host
+  ([Plugins](#plugins)).
+- **CI on every push to `main` and every PR**: typecheck, tests, a plugin-route consistency
+  check, lint, and a production build of the host app
+  ([Tests & CI](#tests--ci)).
 
 ## Contents
 
@@ -16,7 +49,7 @@ permissions, and (optionally) a server API.
 - [Plugins](#plugins)
 - [Common scripts](#common-scripts)
 - [Tests & CI](#tests--ci)
-- [Rules to avoid breaking the build](#rules-to-avoid-breaking-the-build)
+- [Contributing](#contributing) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 
 See also **[ROADMAP.md](ROADMAP.md)** — candidate plugins to build next and
 a categorized list of the project's known problems.
@@ -154,7 +187,7 @@ Open `http://localhost:3000`, log in with one of the seeded accounts.
 
 Before shipping any change, confirm the whole workspace still typechecks and
 builds — this monorepo has a client/server boundary that `tsc` alone will not
-catch (see [Rules to avoid breaking the build](#rules-to-avoid-breaking-the-build)):
+catch (see [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)):
 
 ```bash
 pnpm typecheck
@@ -468,66 +501,6 @@ CI uses dummy `DATABASE_URL` / `NEXTAUTH_*` values; nothing connects to a
 real database. To reproduce CI locally, run the same commands from the repo
 root.
 
-## Rules to avoid breaking the build
+## Contributing
 
-These are not style preferences — each one previously broke this repo.
-Read them before touching plugin, router, or db code.
-
-1. **Never import `@repo/db`, `@repo/trpc`, or any tRPC router *as a value*
-   from a plugin's `manifest.ts`** (the default `.` export). That file is on
-   the client bundle's import graph via `SidebarNav.tsx`. Server-only code
-   goes in a separate file exposed via a `package.json` `exports` subpath
-   (see [docs/PLUGINS.md](docs/PLUGINS.md)). A **type-only** import
-   (`import type { AdminRouter } from "./router"`) is fine anywhere,
-   including in a plugin's own client file — it's erased at compile time and
-   never reaches a bundler.
-2. **`@repo/db` exports both `prisma` and `db`** (the same client, `db` is an
-   alias). Either name works — don't assume only one is available before
-   checking `packages/db/src/index.ts`.
-3. **A tRPC route handler must use the real `createContext`**
-   (`apps/web/src/server/context.ts`), not a stub `() => ({})`. A stub
-   context makes `ctx.session` always `undefined`, so every
-   `protectedProcedure`/`withPermission` silently fails with `UNAUTHORIZED`
-   even for logged-in users — this bug produces no build error, only a
-   runtime one, so it's easy to miss.
-4. **Shared packages (`@repo/ui`, and any future shared package) must use
-   relative imports internally, never a `@/*` alias.** A `@/*` alias inside
-   `packages/ui/src/**` resolves against *the consuming app's* `tsconfig`
-   (e.g. `apps/web`), not the package's own `tsconfig.json` — it works in
-   the editor (which uses `packages/ui/tsconfig.json`) but fails at build
-   time as soon as another app consumes the package.
-5. **After changing `prisma/schema.prisma`, run `prisma generate` before
-   typechecking/building.** Stale generated types are a common source of
-   confusing `tsc` errors that have nothing to do with your actual change.
-6. **After adding/changing a workspace dependency in any `package.json`,
-   run `pnpm install`** (updates `pnpm-lock.yaml`). `pnpm install
-   --frozen-lockfile` (used in CI) fails otherwise.
-7. **`pnpm typecheck` is not enough to catch bundling issues** (rule #1 and
-   #4 above are build-time/webpack issues, not type errors). Before
-   considering a plugin or infra change done, also run
-   `pnpm --filter web build`.
-8. **A plugin must never depend on `apps/web`, not even for types.** It
-   would create a circular workspace dependency (`apps/web` → plugin →
-   `apps/web`) that Turborepo's `dependsOn: ["^build"]` task graph can't
-   resolve. This is why each plugin owns its own tRPC client typed to its
-   own router, instead of importing a shared `AppRouter` type from the host.
-9. **A tRPC router/client pair needs an explicit type annotation on the
-   exported client**, e.g.
-   `export const trpc: ReturnType<typeof createTRPCReact<AdminRouter>> = ...`.
-   Without it, `tsc` fails with `TS2742` ("cannot be named without a
-   reference to ...") because `declaration: true` (set in the shared
-   tsconfig) can't portably serialize the inferred type.
-10. **Every plugin package's `src/` must be covered by an `@source` glob in
-    `packages/ui/src/styles/globals.css`**, or Tailwind won't generate CSS
-    for utility classes that no *already-scanned* file happens to use yet.
-    This fails silently — no build error, no console warning, the element
-    just renders at `0×0` / no radius / no color, exactly as if the
-    className were misspelled. The current globs
-    (`../../../../apps/**` and `../../../*/src/**`, both relative to that
-    CSS file) cover `apps/web` and every `packages/*/src` by pattern, so a
-    new plugin package needs no changes here — but if you ever restructure
-    where plugin source lives, re-check these paths by literally `cd`-ing
-    into `packages/ui/src/styles/` and running `ls <the-relative-path>`
-    before trusting them. See
-    [`packages/plugin-habits`'s README](packages/plugin-habits#a-real-bug-this-plugins-ui-surfaced)
-    for how this was caught.
+Before touching plugin, router or db code, read the ten **[rules to avoid breaking the build](docs/CONTRIBUTING.md)** — each one broke this repo once.
